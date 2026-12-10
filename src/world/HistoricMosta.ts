@@ -143,14 +143,16 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
   ];
   const signs = ['Café El Bahdja', 'Librairie Tidjdit', 'Pâtisserie Mosta', 'Artisanat Tobana'];
 
+  const hasEverestLeft = ((segIndex % 6) + 6) % 6 === 0;
+
   // Classic Mostaganem French colonial Haussmann facades on both sides
   const stepZ = SEGMENT_LENGTH / 3;
   for (let i = 0; i < 3; i++) {
     const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
     const seed = Math.abs(segIndex * 7 + i * 3);
 
-    // Left building (unless City Hall or Fort takes slot)
-    if (!(segIndex % 4 === 1 && i === 1)) {
+    // Left building (unless City Hall/Fort or opening Everest Academy takes slot)
+    if (!(segIndex % 4 === 1 && i === 1) && !(hasEverestLeft && i === 0)) {
       const hL = 13.6 + (seed % 3) * 1.4;
       const bL = createMostaBuilding({
         width: 11.8,
@@ -165,9 +167,8 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
       container.add(bL);
     }
 
-    // Right building (unless City Hall landmark or Everest Academy sits here)
-    const hasEverestRight = ((segIndex % 6) + 6) % 6 === 1;
-    if (!(segIndex % 4 === 2 && i === 1) && !(hasEverestRight && i === 1)) {
+    // Right building (unless City Hall landmark sits here)
+    if (!(segIndex % 4 === 2 && i === 1)) {
       const hR = 13.8 + ((seed + 2) % 3) * 1.5;
       const bR = createMostaBuilding({
         width: 11.8,
@@ -194,27 +195,26 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
     hall.position.set(14.0, 0, 0);
     container.add(hall);
   }
-  const hasEverestRight = ((segIndex % 6) + 6) % 6 === 1;
-  if (hasEverestRight) {
+  if (hasEverestLeft) {
     const everest = createEverestAcademyBuilding();
-    everest.rotation.y = -Math.PI / 2;
-    everest.position.set(12.5, 0, 0);
+    everest.rotation.y = Math.PI / 2;
+    everest.position.set(-12.5, 0, -stepZ);
     container.add(everest);
   }
 
   // Continuous Mostaganem avenue colonnade of box-trimmed Ficus trees
   const treeZPositions = [-18.3, -11.0, -3.7, 3.7, 11.0, 18.3];
   treeZPositions.forEach((tz) => {
-    const treeL = createBoulevardTree();
-    treeL.position.set(-5.85, 0, tz);
-    container.add(treeL);
-
-    if (!(hasEverestRight && Math.abs(tz) < 5)) {
-      const treeR = createBoulevardTree();
-      treeR.position.set(5.85, 0, tz);
-      treeR.rotation.y = Math.PI;
-      container.add(treeR);
+    if (!(hasEverestLeft && tz < 0)) {
+      const treeL = createBoulevardTree();
+      treeL.position.set(-5.85, 0, tz);
+      container.add(treeL);
     }
+
+    const treeR = createBoulevardTree();
+    treeR.position.set(5.85, 0, tz);
+    treeR.rotation.y = Math.PI;
+    container.add(treeR);
   });
 
   // Festive Mostaganem street banners suspended overhead

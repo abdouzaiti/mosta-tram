@@ -181,10 +181,10 @@ export class GameEngine {
     this.scene.add(this.powerUpMgr.container);
     this.scene.add(this.player.root);
 
-    // Kick off GLB tram preloading immediately
+    // Kick off GLB tram preloading immediately (parked in right lane so left landmark stays open)
     const tramAsset = createBlueTram();
     this.menuTram = tramAsset.group;
-    this.menuTram.position.set(LANE_POSITIONS[0], terrainHeightAt(-14), -14);
+    this.menuTram.position.set(LANE_POSITIONS[2], terrainHeightAt(-18), -18);
     this.scene.add(this.menuTram);
 
     this.syncAppearance();
@@ -332,7 +332,7 @@ export class GameEngine {
     this.pausedRendered = false;
     this.needsRender = true;
     this.menuTram.visible = true;
-    this.menuTram.position.set(LANE_POSITIONS[0], terrainHeightAt(-14), -14);
+    this.menuTram.position.set(LANE_POSITIONS[2], terrainHeightAt(-18), -18);
   }
 
   public handleInput(action: GameInputAction) {
@@ -465,7 +465,7 @@ export class GameEngine {
     if (phase === 'menu') {
       this.player.updateMenuIdle(dt, this.elapsed);
       // Gently glide menu showcase tram slightly in idle view
-      this.menuTram.position.z = -14 + Math.sin(this.elapsed * 0.4) * 2.5;
+      this.menuTram.position.z = -18 + Math.sin(this.elapsed * 0.4) * 2.5;
       this.updateAtmosphere(0);
       this.cameraCtrl.update(
         this.camera,

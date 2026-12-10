@@ -6,7 +6,6 @@ import {
   createMostaBuilding,
   createPalmTree,
 } from './BuildingGenerator';
-import { createEverestAcademyBuilding } from './EverestAcademyLandmark';
 import {
   createForestPineTree,
   createKharoubaForestWallSegment,
@@ -43,25 +42,22 @@ export function buildKharoubaScenery(container: THREE.Group, segIndex: number) {
   cityPlaza.receiveShadow = true;
   container.add(cityPlaza);
 
-  const hasEverestRight = localSeg === 1;
   const stepZ = SEGMENT_LENGTH / 3;
   const signs = ['Campus Kharouba', 'Résidence El Bahdja', 'Café du Parc', 'Bibliothèque'];
   for (let i = 0; i < 3; i++) {
     const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
     const useFrench = (segIndex + i) % 2 === 0;
-    if (!(hasEverestRight && i === 1)) {
-      const bR = createMostaBuilding({
-        width: 12.2,
-        depth: 8.2,
-        height: 13.0 + ((segIndex + i) % 3) * 2.2,
-        style: useFrench ? 'french' : 'kharouba',
-        wallColor: useFrench ? ((i % 2 === 0) ? 'butter' : 'cream') : 'white',
-        signLabel: i === 1 ? signs[Math.abs(segIndex) % signs.length] : undefined,
-      });
-      bR.rotation.y = -Math.PI / 2;
-      bR.position.set(13.2, 0, zPos);
-      container.add(bR);
-    }
+    const bR = createMostaBuilding({
+      width: 12.2,
+      depth: 8.2,
+      height: 13.0 + ((segIndex + i) % 3) * 2.2,
+      style: useFrench ? 'french' : 'kharouba',
+      wallColor: useFrench ? ((i % 2 === 0) ? 'butter' : 'cream') : 'white',
+      signLabel: i === 1 ? signs[Math.abs(segIndex) % signs.length] : undefined,
+    });
+    bR.rotation.y = -Math.PI / 2;
+    bR.position.set(13.2, 0, zPos);
+    container.add(bR);
 
     // Second background skyline tier on the city side for urban depth
     if (i !== 1) {
@@ -78,27 +74,17 @@ export function buildKharoubaScenery(container: THREE.Group, segIndex: number) {
     }
   }
 
-  if (hasEverestRight) {
-    const everest = createEverestAcademyBuilding();
-    everest.rotation.y = -Math.PI / 2;
-    everest.position.set(14.2, 0, 0);
-    container.add(everest);
-  }
-
   // Urban avenue Ficus trees & streetlights lining the right (city) sidewalk
   [-18.3, -11.0, -3.7, 3.7, 11.0, 18.3].forEach((tz) => {
-    if (hasEverestRight && Math.abs(tz) < 5) return;
     const ficusR = createBoulevardTree();
     ficusR.position.set(6.45, 0, tz);
     ficusR.rotation.y = Math.PI;
     container.add(ficusR);
   });
 
-  if (!hasEverestRight) {
-    const lampR = createCoastalStreetlight(true);
-    lampR.position.set(5.15, 0, 0);
-    container.add(lampR);
-  }
+  const lampR = createCoastalStreetlight(true);
+  lampR.position.set(5.15, 0, 0);
+  container.add(lampR);
 
   // === LEFT SIDE (-X): KHAROUBA PINE FOREST + MONUMENTAL STONE PORTAILLE ===
   const forestFloor = new THREE.Mesh(forestFloorGeo, forestFloorMat);
