@@ -5,7 +5,8 @@ import { terrainHeightAt } from '../world/MostaWorld';
 const _targetPos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
 
-export const RUN_INTRO_DURATION = 3.0;
+export const RUN_INTRO_DURATION = 1.0;
+export const RUN_INTRO_HOLD_END = 0.45;
 
 export class CameraController {
   private shakeTimer = 0;
@@ -99,9 +100,13 @@ export class CameraController {
     const defaultLookZ = playerZ - 12;
 
     if (phase === 'playing' && introElapsed < RUN_INTRO_DURATION) {
-      // 3-second slow-motion zoomed intro: hold tight on Abdou, then smoothly zoom out to default camera
-      const drift = THREE.MathUtils.clamp(introElapsed / 2.0, 0, 1);
-      const zoomOutT = THREE.MathUtils.smoothstep(introElapsed, 2.0, RUN_INTRO_DURATION);
+      // 1-second slow-motion zoomed intro: hold tight on Abdou, then smoothly zoom out to default camera
+      const drift = THREE.MathUtils.clamp(introElapsed / RUN_INTRO_HOLD_END, 0, 1);
+      const zoomOutT = THREE.MathUtils.smoothstep(
+        introElapsed,
+        RUN_INTRO_HOLD_END,
+        RUN_INTRO_DURATION
+      );
 
       const zoomPosX = playerX + (0.52 - 0.18 * drift) * (1 - portrait * 0.25);
       const zoomPosY = groundY + Math.max(playerY * 0.75, 0) + 1.48 + 0.08 * drift;

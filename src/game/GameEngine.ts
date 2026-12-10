@@ -8,7 +8,7 @@ import { isAbdouReady, onAbdouModelReady } from '../world/AbdouModel';
 import { createBlueTram, isTramReady, onTramModelReady } from '../world/TramModel';
 import { SkyDome } from '../world/SkyDome';
 import { audioManager } from './AudioManager';
-import { CameraController, RUN_INTRO_DURATION } from './CameraController';
+import { CameraController, RUN_INTRO_DURATION, RUN_INTRO_HOLD_END } from './CameraController';
 import { CoinManager } from './CoinManager';
 import { resolveCollisions } from './CollisionSystem';
 import {
@@ -522,11 +522,15 @@ export class GameEngine {
       if (this.coinStreakTimer <= 0) this.coinStreak = 0;
     }
 
-    // 3-second slow-motion launch that smoothly ramps up to normal speed at 3.0s
+    // 1-second slow-motion launch that smoothly ramps up to normal speed at 1.0s
     let introTimeScale = 1.0;
     if (this.introElapsed < RUN_INTRO_DURATION) {
       this.introElapsed = Math.min(RUN_INTRO_DURATION, this.introElapsed + dt);
-      const rampT = THREE.MathUtils.smoothstep(this.introElapsed, 2.0, RUN_INTRO_DURATION);
+      const rampT = THREE.MathUtils.smoothstep(
+        this.introElapsed,
+        RUN_INTRO_HOLD_END,
+        RUN_INTRO_DURATION
+      );
       introTimeScale = THREE.MathUtils.lerp(0.38, 1.0, rampT);
     }
 
