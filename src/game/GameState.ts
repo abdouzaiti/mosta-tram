@@ -119,6 +119,21 @@ export const ZONE_SEQUENCE: ZoneId[] = [
   'kharouba',
 ];
 
+export const ZONE_SEGMENTS: Record<ZoneId, number> = {
+  historic: 6,
+  modern: 6,
+  sablettes: 6,
+  corniche: 12,
+  salamandre: 6,
+  montee: 6,
+  kharouba: 6,
+};
+
+export const TOTAL_CYCLE_SEGMENTS = ZONE_SEQUENCE.reduce(
+  (sum, id) => sum + ZONE_SEGMENTS[id],
+  0
+); // 48 segments = 2112m
+
 export type PowerUpType = 'magnet' | 'shield' | 'boost' | 'multiplier' | 'hoverboard';
 
 export interface ActivePowerUpState {

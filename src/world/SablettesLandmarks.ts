@@ -46,10 +46,13 @@ const tableYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughne
 
 let signTex: THREE.CanvasTexture | null = null;
 let signMat: THREE.MeshStandardMaterial | null = null;
+let endSignTex: THREE.CanvasTexture | null = null;
+let endSignMat: THREE.MeshStandardMaterial | null = null;
 let stripeTex: THREE.CanvasTexture | null = null;
 let stripeUmbrellaMat: THREE.MeshStandardMaterial | null = null;
 
 let rondPointProto: THREE.Group | null = null;
+let endRondPointProto: THREE.Group | null = null;
 let pavilionProto: THREE.Group | null = null;
 
 function ensureLandmarkTextures() {
@@ -101,6 +104,54 @@ function ensureLandmarkTextures() {
       signMat.map = signTex;
       signMat.emissiveMap = signTex;
       signMat.needsUpdate = true;
+    }
+  }
+
+  if (!endSignTex) {
+    const w = 1024;
+    const h = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+
+    ctx.fillStyle = '#0c1c36';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+    for (let x = 16; x < w; x += 28) {
+      ctx.fillRect(x, 0, 4, h);
+    }
+
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(0, h - 18, w, 12);
+
+    ctx.save();
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#facc15';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 78px "Geeza Pro", "Tahoma", "Arial", sans-serif';
+    ctx.fillText('طريق الكورنيش • صلامندر', w / 2, 146);
+    ctx.restore();
+
+    endSignTex = new THREE.CanvasTexture(canvas);
+    endSignTex.colorSpace = THREE.SRGBColorSpace;
+    endSignTex.anisotropy = 8;
+    if (!endSignMat) {
+      endSignMat = new THREE.MeshStandardMaterial({
+        map: endSignTex,
+        emissive: 0xffffff,
+        emissiveMap: endSignTex,
+        emissiveIntensity: 0.8,
+        roughness: 0.35,
+        side: THREE.DoubleSide,
+      });
+    } else {
+      endSignMat.map = endSignTex;
+      endSignMat.emissiveMap = endSignTex;
+      endSignMat.needsUpdate = true;
     }
   }
 
@@ -244,6 +295,123 @@ export function createSablettesRondPoint(): THREE.Group {
 }
 
 /**
+ * Second illuminated roundabout monument at the exit of Les Sablettes (leading onto Route du Littoral):
+ * - Matching 1.92m island curb + grass border + 12 uplights leaving left/right lanes open
+ * - Tiered stone pedestal fountain with sculpted coastal obelisk/beacon spire & warm gold LED halo
+ * - Curved glowing directional sign ("طريق الكورنيش • صلامندر") facing approaching runners
+ */
+export function createSablettesEndRondPoint(): THREE.Group {
+  ensureLandmarkTextures();
+  if (endRondPointProto) return endRondPointProto.clone(true);
+
+  const g = new THREE.Group();
+
+  const outerCurb = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.88, 1.95, 0.18, 36),
+    curbStoneMat
+  );
+  outerCurb.position.y = 0.09;
+  outerCurb.receiveShadow = true;
+  outerCurb.castShadow = true;
+  g.add(outerCurb);
+
+  const grassRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.74, 1.79, 0.23, 36),
+    grassRingMat
+  );
+  grassRing.position.y = 0.115;
+  grassRing.receiveShadow = true;
+  g.add(grassRing);
+
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), ledStripMat);
+    spot.position.set(Math.cos(angle) * 1.59, 0.24, Math.sin(angle) * 1.59);
+    g.add(spot);
+  }
+
+  const basinBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.38, 1.44, 0.7, 36),
+    poolRimMat
+  );
+  basinBase.position.y = 0.47;
+  basinBase.castShadow = true;
+  basinBase.receiveShadow = true;
+  g.add(basinBase);
+
+  const neonRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.46, 1.46, 0.08, 36),
+    ledStripMat
+  );
+  neonRing.position.y = 0.3;
+  g.add(neonRing);
+
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.66, 0.035), darkBarMat);
+    bar.position.set(Math.cos(a) * 1.45, 0.56, Math.sin(a) * 1.45);
+    g.add(bar);
+  }
+
+  const signArc = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.52, 1.52, 0.6, 28, 1, true, -1.25, 2.5),
+    endSignMat!
+  );
+  signArc.position.y = 0.62;
+  g.add(signArc);
+
+  const waterPool = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.26, 1.26, 0.08, 32),
+    poolWaterMat
+  );
+  waterPool.position.y = 0.84;
+  g.add(waterPool);
+
+  // Upper tiered bowl + coastal spire monument in center of pool
+  const tierPedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.48, 0.62, 0.75, 16),
+    curbStoneMat
+  );
+  tierPedestal.position.y = 1.2;
+  const upperBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.88, 0.42, 0.28, 20),
+    poolRimMat
+  );
+  upperBowl.position.y = 1.62;
+  const upperWater = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.8, 0.8, 0.05, 20),
+    poolWaterMat
+  );
+  upperWater.position.y = 1.76;
+
+  const beaconPillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.28, 1.55, 8),
+    stuccoWhiteMat
+  );
+  beaconPillar.position.y = 2.45;
+  const beaconCrown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.24, 12, 10),
+    ledStripMat
+  );
+  beaconCrown.position.y = 3.35;
+
+  g.add(tierPedestal, upperBowl, upperWater, beaconPillar, beaconCrown);
+
+  // Cascading water jets around upper bowl
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.1, 1.05, 6), sprayMat);
+    jet.position.set(Math.cos(a) * 0.62, 1.32, Math.sin(a) * 0.62);
+    jet.rotation.z = -Math.cos(a) * 0.58;
+    jet.rotation.x = Math.sin(a) * 0.58;
+    g.add(jet);
+  }
+
+  endRondPointProto = bakeAndMergeGroup(g);
+  return endRondPointProto.clone(true);
+}
+
+/**
  * White Mediterranean arched beachfront café pavilion + blue-and-white striped patio umbrellas
  * matching the left side of the Sablettes photo.
  */
@@ -349,6 +517,8 @@ export function disposeSablettesLandmarkCache() {
   };
   disposeGroup(rondPointProto);
   rondPointProto = null;
+  disposeGroup(endRondPointProto);
+  endRondPointProto = null;
   disposeGroup(pavilionProto);
   pavilionProto = null;
 
@@ -359,6 +529,14 @@ export function disposeSablettesLandmarkCache() {
   if (signTex) {
     signTex.dispose();
     signTex = null;
+  }
+  if (endSignMat) {
+    endSignMat.dispose();
+    endSignMat = null;
+  }
+  if (endSignTex) {
+    endSignTex.dispose();
+    endSignTex = null;
   }
   if (stripeUmbrellaMat) {
     stripeUmbrellaMat.dispose();

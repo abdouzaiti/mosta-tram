@@ -186,7 +186,7 @@ export class SegmentManager {
     seg.group.position.set(roadCenterXAt(centerZ), terrainHeightAt(centerZ), centerZ);
 
     const localSeg = ((segIndex % 6) + 6) % 6;
-    const isSablettesRoundabout = zone === 'sablettes' && localSeg === 0;
+    const isSablettesRoundabout = zone === 'sablettes' && (localSeg === 0 || localSeg === 5);
     const isCustomTrimZone = zone === 'corniche' || isSablettesRoundabout;
 
     // Hide generic road-edge ribbons wherever coastal promenades or custom road trims replace them

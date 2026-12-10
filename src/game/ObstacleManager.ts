@@ -217,7 +217,8 @@ export class ObstacleManager {
   private pools = new Map<ObstacleKind, THREE.Group[]>();
   private nextId = 1;
   private spawnCursorZ = -58;
-  private lastSpawnedRoundaboutCycle = -1;
+  private lastSpawnedRoundabout1Cycle = -1;
+  private lastSpawnedRoundabout2Cycle = -1;
   private unsubTramReady: () => void;
 
   constructor() {
@@ -303,7 +304,8 @@ export class ObstacleManager {
     }
     this.active = [];
     this.spawnCursorZ = startZ;
-    this.lastSpawnedRoundaboutCycle = -1;
+    this.lastSpawnedRoundabout1Cycle = -1;
+    this.lastSpawnedRoundabout2Cycle = -1;
   }
 
   public spawnObstacle(
@@ -453,27 +455,43 @@ export class ObstacleManager {
     // Spawn new obstacle rows up to 175m ahead
     const difficulty = THREE.MathUtils.clamp(distanceMeters / 1600, 0, 1);
     while (this.spawnCursorZ > playerZ - 175) {
-      // Reserve clear roundabout passage around centered Sablettes Rond-Point (w = 530m mod TOTAL_CYCLE_METERS)
+      // Reserve clear roundabout passages at start (w = 530m) and end (w = 750m) of Sablettes
       const cursorCycle = Math.floor(Math.max(0, -this.spawnCursorZ) / TOTAL_CYCLE_METERS);
-      const roundZ = -(cursorCycle * TOTAL_CYCLE_METERS + 530);
-      if (this.spawnCursorZ <= roundZ + 34 && this.spawnCursorZ >= roundZ - 32) {
-        if (cursorCycle > this.lastSpawnedRoundaboutCycle) {
-          this.lastSpawnedRoundaboutCycle = cursorCycle;
-          this.spawnObstacle('rondpoint', 1, roundZ);
-          onRowSpawned(roundZ, new Map([[1, 'rondpoint']]));
+      const roundZ1 = -(cursorCycle * TOTAL_CYCLE_METERS + 530);
+      if (this.spawnCursorZ <= roundZ1 + 34 && this.spawnCursorZ >= roundZ1 - 32) {
+        if (cursorCycle > this.lastSpawnedRoundabout1Cycle) {
+          this.lastSpawnedRoundabout1Cycle = cursorCycle;
+          this.spawnObstacle('rondpoint', 1, roundZ1);
+          onRowSpawned(roundZ1, new Map([[1, 'rondpoint']]));
         }
-        this.spawnCursorZ = roundZ - 34;
+        this.spawnCursorZ = roundZ1 - 34;
         continue;
       }
+
+      const roundZ2 = -(cursorCycle * TOTAL_CYCLE_METERS + 750);
+      if (this.spawnCursorZ <= roundZ2 + 34 && this.spawnCursorZ >= roundZ2 - 32) {
+        if (cursorCycle > this.lastSpawnedRoundabout2Cycle) {
+          this.lastSpawnedRoundabout2Cycle = cursorCycle;
+          this.spawnObstacle('rondpoint', 1, roundZ2);
+          onRowSpawned(roundZ2, new Map([[1, 'rondpoint']]));
+        }
+        this.spawnCursorZ = roundZ2 - 34;
+        continue;
+      }
+
+      // No tramways from start of Sablettes (w=506) through Corniche (770..1298) to end of Salamandre (1562)
+      const cursorWrapped =
+        ((Math.max(0, -this.spawnCursorZ) % TOTAL_CYCLE_METERS) + TOTAL_CYCLE_METERS) %
+        TOTAL_CYCLE_METERS;
+      const allowTrams = cursorWrapped < 486 || cursorWrapped > 1612;
 
       const rowMap = new Map<number, ObstacleKind>();
       const patternRoll = Math.random();
 
-      if (patternRoll < 0.24) {
+      if (allowTrams && patternRoll < 0.24) {
         // Signature Blue Tram showcase row (1 moving or static/ramp tram + optional passable obstacle)
         const tramLane = Math.floor(Math.random() * 3);
-        const nearRoundaboutExit = Math.abs(this.spawnCursorZ - (roundZ - 34)) < 36;
-        const wantsMoving = Math.random() < 0.42 && !(nearRoundaboutExit && tramLane === 1);
+        const wantsMoving = Math.random() < 0.42;
         const canMove = wantsMoving && this.isLaneClearAheadForMovingTram(tramLane, this.spawnCursorZ);
         const tramKind: ObstacleKind = canMove
           ? 'tram_moving'

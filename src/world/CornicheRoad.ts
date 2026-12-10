@@ -3,6 +3,7 @@ import { SEGMENT_LENGTH } from '../game/GameState';
 import { bakeAndMergeGroup } from './BuildingGenerator';
 import {
   SEA_LEVEL,
+  getCornicheLocalSeg,
   roadCenterXAt,
   roadCurveSlopeAt,
   terrainHeightAt,
@@ -873,19 +874,21 @@ function buildRightGrassHillside(
  * - Grey stone-block seawall sidewalk + red-and-white curb + square stone pillars + double steel rails
  * - Scenic mini seaside parking overlooks with curbed divider island, twin lamp, chevron markings & parked cars
  * - Rocky Mediterranean coastline below left cliff & lush grass meadow hillside (NO trees) on the right
- * - Monumental "صلامندر" entry plaque at localSeg === 5 right before entering Salamandre
+ * - Monumental "صلامندر" entry plaque at localSeg === 11 right before entering Salamandre
  */
 export function buildCornicheRoadScenery(container: THREE.Group, segIndex: number) {
   ensureMaterials();
   const segCenterZ = -segIndex * SEGMENT_LENGTH;
   const centerCurveX = roadCenterXAt(segCenterZ);
   const centerTerrainY = terrainHeightAt(segCenterZ);
-  const localSeg = ((segIndex % 6) + 6) % 6;
+  const localSeg = getCornicheLocalSeg(segIndex);
 
-  // 2 scenic seaside parking overlooks along the curvy coastal road
-  const hasParkingBay = localSeg === 1 || localSeg === 4;
-  // Dramatic rocky coastal headland jutting out on middle curve (image_8762da9b)
-  const hasHeadland = localSeg === 2 || localSeg === 3;
+  // 4 scenic seaside parking overlooks along the extended 528m curvy coastal road
+  const hasParkingBay =
+    localSeg === 1 || localSeg === 4 || localSeg === 7 || localSeg === 10;
+  // Dramatic rocky coastal headlands jutting out on middle curves (image_8762da9b)
+  const hasHeadland =
+    localSeg === 2 || localSeg === 3 || localSeg === 8 || localSeg === 9;
 
   // 1. Tactile white-bordered red-and-white cobblestone shoulder strip along left lane edge (image_d120f330)
   const tactileStrip = new THREE.Mesh(
@@ -1131,8 +1134,8 @@ export function buildCornicheRoadScenery(container: THREE.Group, segIndex: numbe
   }
   container.add(grassTuftsGroup);
 
-  // 8. End of Route du Littoral (localSeg === 5): Salamandre Welcome Plaque ("صلامندر") right before entering Salamandre!
-  if (localSeg === 5) {
+  // 8. End of Route du Littoral (localSeg === 11): Salamandre Welcome Plaque ("صلامندر") right before entering Salamandre!
+  if (localSeg === 11) {
     const plaque = createSalamandreEntryPlaque();
     placeOnCornicheCurve(
       plaque,

@@ -52,10 +52,10 @@ export class MediterraneanOcean {
 
         float computeCornicheCurveX(float worldZ) {
           float w = mod(-worldZ + uCycleLen * 100.0, uCycleLen);
-          if (w < 770.0 || w > 1034.0) return 0.0;
-          float t = (w - 770.0) / 264.0;
-          float env = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.78, 0.94, t));
-          return (6.2 + 5.4 * sin(t * 3.14159265 * 3.2 - 1.5707963)) * env;
+          if (w < 770.0 || w > 1298.0) return 0.0;
+          float t = (w - 770.0) / 528.0;
+          float env = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.88, 0.96, t));
+          return (6.2 + 5.4 * sin(t * 3.14159265 * 5.2 - 1.5707963)) * env;
         }
 
         // Smooth directional Gerstner wave accumulating height, horizontal chop & analytic derivatives
@@ -133,10 +133,10 @@ export class MediterraneanOcean {
         varying float vWaveHeight;
 
         float computeCornicheCurveX(float w) {
-          if (w < 770.0 || w > 1034.0) return 0.0;
-          float t = (w - 770.0) / 264.0;
-          float env = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.78, 0.94, t));
-          return (6.2 + 5.4 * sin(t * 3.14159265 * 3.2 - 1.5707963)) * env;
+          if (w < 770.0 || w > 1298.0) return 0.0;
+          float t = (w - 770.0) / 528.0;
+          float env = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.88, 0.96, t));
+          return (6.2 + 5.4 * sin(t * 3.14159265 * 5.2 - 1.5707963)) * env;
         }
 
         // Fast seamless value noise for organic sea-foam & wind ripples (zero blocky artifacts)
@@ -211,14 +211,14 @@ export class MediterraneanOcean {
             vMacroNormal.z + microN.z * 0.82
           ));
 
-          // Cyclic zone distance w in [0, 1848) along Mostaganem coast
+          // Cyclic zone distance w in [0, 2112) along Mostaganem coast
           float w = mod(-vWorldPos.z + uCycleLen * 100.0, uCycleLen);
           // 1 inside sandy Plage Les Sablettes bay (528..770m, smoothly feathered across both edges)
           float sablettesMask =
             smoothstep(512.0, 542.0, w) * (1.0 - smoothstep(754.0, 788.0, w));
 
           // Shift shore reference by road curve along Route du Littoral
-          float curveX = computeCornicheCurveX(vWorldPos.z);
+          float curveX = computeCornicheCurveX(w);
           float localShoreX = vWorldPos.x - curveX;
 
           // Analytical sloped sandy beach height in Sablettes for crystal shallow-water refraction & swash

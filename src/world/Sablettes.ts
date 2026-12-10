@@ -5,6 +5,7 @@ import { SEA_LEVEL, terrainHeightAt, terrainSlopeAt } from './MostaWorld';
 import { textureLibrary } from './ProceduralTextures';
 import {
   createSablettesArcadePavilion,
+  createSablettesEndRondPoint,
   createSablettesRondPoint,
 } from './SablettesLandmarks';
 import { createSalamandreMuralBuilding } from './SalamandreLandmark';
@@ -550,12 +551,15 @@ export function buildSablettesScenery(container: THREE.Group, segIndex: number) 
   const segBaseY = terrainHeightAt(segCenterZ);
   const localSeg = ((segIndex % 6) + 6) % 6;
 
-  // 1. Entry segment (localSeg === 0): Centered Illuminated Fountain Rond-Point ("شاطئ الصابلات يرحب بكم")
-  if (localSeg === 0) {
+  const isRoundaboutSeg = localSeg === 0 || localSeg === 5;
+
+  // 1. Entry (localSeg === 0) and Exit (localSeg === 5) Sablettes Rond-Points
+  if (isRoundaboutSeg) {
     const plaza = getRoundaboutPlazaProto();
     container.add(plaza);
 
-    const rondPoint = createSablettesRondPoint();
+    const rondPoint =
+      localSeg === 0 ? createSablettesRondPoint() : createSablettesEndRondPoint();
     rondPoint.position.set(0, 0.018, -2.0);
     container.add(rondPoint);
   }
@@ -567,7 +571,7 @@ export function buildSablettesScenery(container: THREE.Group, segIndex: number) 
     const dy = terrainHeightAt(wz) - segBaseY;
     const slope = terrainSlopeAt(wz);
 
-    const isRoundaboutMidBay = localSeg === 0 && (b === 1 || b === 2);
+    const isRoundaboutMidBay = isRoundaboutSeg && (b === 1 || b === 2);
     const withStairs = !isRoundaboutMidBay && (localSeg + b) % 2 === 1 && b === 1;
     const bay = isRoundaboutMidBay
       ? getBeachBayRoundaboutProto()

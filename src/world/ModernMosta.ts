@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SEGMENT_LENGTH, ZONE_SEQUENCE } from '../game/GameState';
+import { SEGMENT_LENGTH, TOTAL_CYCLE_SEGMENTS } from '../game/GameState';
 import {
   bakeAndMergeGroup,
   createBoulevardTree,
@@ -51,8 +51,8 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
 
   const hasEverestLeft = ((segIndex % 3) + 3) % 3 === 1;
   // Last segment before Les Sablettes beachfront rond-point (segIndex 11 -> 12)
-  const cycleSegs = ZONE_SEQUENCE.length * 6;
-  const isCoastApproach = ((segIndex % cycleSegs) + cycleSegs) % cycleSegs === 11;
+  const isCoastApproach =
+    ((segIndex % TOTAL_CYCLE_SEGMENTS) + TOTAL_CYCLE_SEGMENTS) % TOTAL_CYCLE_SEGMENTS === 11;
 
   if (!isCoastApproach) {
     const urbanApron = new THREE.Mesh(urbanGroundGeo, urbanGroundMat);
