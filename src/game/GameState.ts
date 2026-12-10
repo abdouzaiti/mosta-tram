@@ -5,6 +5,7 @@ export type ZoneId =
   | 'modern'
   | 'salamandre'
   | 'sablettes'
+  | 'corniche'
   | 'montee'
   | 'kharouba';
 
@@ -70,6 +71,18 @@ export const ZONES: Record<ZoneId, ZoneMeta> = {
     ambientSky: 0xf5b887,
     ambientGround: 0xc99c72,
   },
+  corniche: {
+    id: 'corniche',
+    name: 'Route du Littoral',
+    subtitle: 'Virages, Corniche & Vue Mer',
+    skyTop: 0x1572be,
+    skyHorizon: 0xa4daf7,
+    fogColor: 0xc2e5f7,
+    sunColor: 0xfff3d8,
+    sunIntensity: 2.55,
+    ambientSky: 0x8ad0f7,
+    ambientGround: 0xc9b492,
+  },
   montee: {
     id: 'montee',
     name: 'Montée Kharouba',
@@ -100,6 +113,7 @@ export const ZONE_SEQUENCE: ZoneId[] = [
   'historic',
   'modern',
   'sablettes',
+  'corniche',
   'salamandre',
   'montee',
   'kharouba',

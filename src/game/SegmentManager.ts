@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH, ZoneId } from './GameState';
-import { getZoneAtDistance, populateZoneScenery, terrainHeightAt } from '../world/MostaWorld';
+import {
+  getZoneAtDistance,
+  populateZoneScenery,
+  roadCenterXAt,
+  roadCurveSlopeAt,
+  terrainHeightAt,
+} from '../world/MostaWorld';
 import { disposeBuildingGeneratorCache } from '../world/BuildingGenerator';
+import { disposeCornicheRoadCache } from '../world/CornicheRoad';
 import { disposeEverestLandmarkCache } from '../world/EverestAcademyLandmark';
 import { disposeKharoubaPortailleCache } from '../world/KharoubaPortaille';
 import { disposeMonteeCache } from '../world/Montee';
@@ -43,17 +50,27 @@ function conformGeometryToTerrain(
   geo: THREE.BufferGeometry,
   basePositions: Float32Array,
   segCenterZ: number,
-  baseYOffset: number
+  baseYOffset: number,
+  meshOffsetX: number
 ) {
   const posAttr = geo.attributes.position as THREE.BufferAttribute;
   const arr = posAttr.array as Float32Array;
   const centerTerrainY = terrainHeightAt(segCenterZ);
+  const centerCurveX = roadCenterXAt(segCenterZ);
 
   for (let i = 0; i < arr.length; i += 3) {
-    const localZ = basePositions[i + 2];
-    const worldZ = segCenterZ + localZ;
+    const bx = basePositions[i];
+    const by = basePositions[i + 1];
+    const bz = basePositions[i + 2];
+    const worldZ = segCenterZ + bz;
     const deltaY = terrainHeightAt(worldZ) - centerTerrainY;
-    arr[i + 1] = basePositions[i + 1] + baseYOffset + deltaY;
+    const deltaX = roadCenterXAt(worldZ) - centerCurveX;
+    const yaw = -Math.atan(roadCurveSlopeAt(worldZ));
+    const latX = meshOffsetX + bx;
+
+    arr[i] = deltaX + (latX * Math.cos(yaw) - meshOffsetX);
+    arr[i + 1] = by + baseYOffset + deltaY;
+    arr[i + 2] = bz - latX * Math.sin(yaw);
   }
   posAttr.needsUpdate = true;
   geo.computeVertexNormals();
@@ -96,15 +113,15 @@ export class SegmentManager {
       roughness: 0.88,
     });
 
-    const refRoad = createSubdividedRibbonGeo(ROAD_WIDTH, 0.24, SEGMENT_LENGTH, 11);
+    const refRoad = createSubdividedRibbonGeo(ROAD_WIDTH, 0.24, SEGMENT_LENGTH, 22);
     this.roadBasePos = new Float32Array(refRoad.attributes.position.array);
     refRoad.dispose();
 
-    const refCurb = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 11);
+    const refCurb = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 22);
     this.curbBasePos = new Float32Array(refCurb.attributes.position.array);
     refCurb.dispose();
 
-    const refSw = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 11);
+    const refSw = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 22);
     this.swBasePos = new Float32Array(refSw.attributes.position.array);
     refSw.dispose();
 
@@ -113,26 +130,26 @@ export class SegmentManager {
 
   private initSegments() {
     for (let i = 0; i < SEGMENTS_COUNT; i++) {
-      const roadGeo = createSubdividedRibbonGeo(ROAD_WIDTH, 0.24, SEGMENT_LENGTH, 11);
+      const roadGeo = createSubdividedRibbonGeo(ROAD_WIDTH, 0.24, SEGMENT_LENGTH, 22);
       const roadMesh = new THREE.Mesh(roadGeo, this.roadMat);
       roadMesh.receiveShadow = true;
 
-      const curbLGeo = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 11);
+      const curbLGeo = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 22);
       const curbL = new THREE.Mesh(curbLGeo, this.curbMat);
       curbL.position.x = -(ROAD_WIDTH / 2 + 0.16);
       curbL.receiveShadow = true;
 
-      const curbRGeo = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 11);
+      const curbRGeo = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 22);
       const curbR = new THREE.Mesh(curbRGeo, this.curbMat);
       curbR.position.x = ROAD_WIDTH / 2 + 0.16;
       curbR.receiveShadow = true;
 
-      const swLGeo = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 11);
+      const swLGeo = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 22);
       const sidewalkL = new THREE.Mesh(swLGeo, this.sidewalkMat);
       sidewalkL.position.x = -(ROAD_WIDTH / 2 + 0.32 + 1.9);
       sidewalkL.receiveShadow = true;
 
-      const swRGeo = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 11);
+      const swRGeo = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 22);
       const sidewalkR = new THREE.Mesh(swRGeo, this.sidewalkMat);
       sidewalkR.position.x = ROAD_WIDTH / 2 + 0.32 + 1.9;
       sidewalkR.receiveShadow = true;
@@ -166,22 +183,23 @@ export class SegmentManager {
 
     seg.segIndex = segIndex;
     seg.centerZ = centerZ;
-    seg.group.position.set(0, terrainHeightAt(centerZ), centerZ);
+    seg.group.position.set(roadCenterXAt(centerZ), terrainHeightAt(centerZ), centerZ);
 
     const localSeg = ((segIndex % 6) + 6) % 6;
     const isSablettesRoundabout = zone === 'sablettes' && localSeg === 0;
+    const isCustomTrimZone = zone === 'corniche' || isSablettesRoundabout;
 
-    // Hide generic road-edge ribbons wherever coastal promenades or the widened roundabout plaza replace them cleanly
-    seg.sidewalkL.visible = zone !== 'sablettes' && zone !== 'salamandre';
-    seg.curbL.visible = zone !== 'salamandre' && !isSablettesRoundabout;
-    seg.sidewalkR.visible = !isSablettesRoundabout;
-    seg.curbR.visible = !isSablettesRoundabout;
+    // Hide generic road-edge ribbons wherever coastal promenades or custom road trims replace them
+    seg.sidewalkL.visible = zone !== 'sablettes' && zone !== 'salamandre' && zone !== 'corniche';
+    seg.curbL.visible = zone !== 'salamandre' && !isCustomTrimZone;
+    seg.sidewalkR.visible = !isCustomTrimZone;
+    seg.curbR.visible = !isCustomTrimZone;
 
-    conformGeometryToTerrain(seg.roadMesh.geometry, this.roadBasePos, centerZ, -0.12);
-    conformGeometryToTerrain(seg.curbL.geometry, this.curbBasePos, centerZ, 0.02);
-    conformGeometryToTerrain(seg.curbR.geometry, this.curbBasePos, centerZ, 0.02);
-    conformGeometryToTerrain(seg.sidewalkL.geometry, this.swBasePos, centerZ, 0.02);
-    conformGeometryToTerrain(seg.sidewalkR.geometry, this.swBasePos, centerZ, 0.02);
+    conformGeometryToTerrain(seg.roadMesh.geometry, this.roadBasePos, centerZ, -0.12, 0);
+    conformGeometryToTerrain(seg.curbL.geometry, this.curbBasePos, centerZ, 0.02, seg.curbL.position.x);
+    conformGeometryToTerrain(seg.curbR.geometry, this.curbBasePos, centerZ, 0.02, seg.curbR.position.x);
+    conformGeometryToTerrain(seg.sidewalkL.geometry, this.swBasePos, centerZ, 0.02, seg.sidewalkL.position.x);
+    conformGeometryToTerrain(seg.sidewalkR.geometry, this.swBasePos, centerZ, 0.02, seg.sidewalkR.position.x);
 
     // Rebuild scenery cleanly for this segment & zone
     while (seg.sceneryGroup.children.length > 0) {
@@ -241,6 +259,7 @@ export class SegmentManager {
     this.curbMat.dispose();
     this.sidewalkMat.dispose();
     disposeBuildingGeneratorCache();
+    disposeCornicheRoadCache();
     disposeMonteeCache();
     disposeKharoubaPortailleCache();
     disposeEverestLandmarkCache();

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { useGameStore } from '../store/useGameStore';
 import { MediterraneanOcean } from '../world/MediterraneanOcean';
-import { getZoneAtDistance, terrainHeightAt } from '../world/MostaWorld';
+import { getZoneAtDistance, roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
 import { setTextureMaxAnisotropy, textureLibrary } from '../world/ProceduralTextures';
 import { isAbdouReady, onAbdouModelReady } from '../world/AbdouModel';
 import { createBlueTram, isTramReady, onTramModelReady } from '../world/TramModel';
@@ -682,14 +682,15 @@ export class GameEngine {
     _hemiGndA.lerp(_hemiGndB, blend);
     this.hemiLight.groundColor.copy(_hemiGndA);
 
-    // Move directional shadow frustum & SkyDome with player
+    // Move directional shadow frustum & SkyDome with player along road curves
     const pz = this.player.posZ;
+    const roadX = roadCenterXAt(pz - 10);
     const isSunset = zone === 'sablettes' || (nextZone === 'sablettes' && blend > 0.45);
-    this.sunLight.position.set(-28, isSunset ? 20 : 38, pz - 24);
-    this.sunLight.target.position.set(0, terrainHeightAt(pz - 10), pz - 10);
+    this.sunLight.position.set(roadX - 28, isSunset ? 20 : 38, pz - 24);
+    this.sunLight.target.position.set(roadX, terrainHeightAt(pz - 10), pz - 10);
     this.sunLight.target.updateMatrixWorld();
 
-    this.rimLight.position.set(22, 16, pz + 18);
+    this.rimLight.position.set(roadX + 22, 16, pz + 18);
 
     const sunElev = THREE.MathUtils.lerp(
       zone === 'sablettes' ? 0.14 : 0.34,

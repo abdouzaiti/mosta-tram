@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LANE_POSITIONS, PowerUpType } from './GameState';
 import { ObstacleKind } from './ObstacleManager';
-import { terrainHeightAt } from '../world/MostaWorld';
+import { roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
 
 export interface ActivePowerUpPickup {
   type: PowerUpType;
@@ -133,7 +133,7 @@ export class PowerUpManager {
 
     const mesh = this.acquireMesh(type);
     const z = rowZ - 12;
-    mesh.position.set(LANE_POSITIONS[lane], terrainHeightAt(z) + 1.25, z);
+    mesh.position.set(roadCenterXAt(z) + LANE_POSITIONS[lane], terrainHeightAt(z) + 1.25, z);
     this.container.add(mesh);
     this.pickups.push({ type, lane, z, active: true, mesh });
 
@@ -159,10 +159,11 @@ export class PowerUpManager {
       }
 
       const py = terrainHeightAt(p.z) + 1.2 + Math.sin(elapsed * 4.5 + p.z) * 0.22;
-      p.mesh.position.set(LANE_POSITIONS[p.lane], py, p.z);
+      const localX = LANE_POSITIONS[p.lane];
+      p.mesh.position.set(roadCenterXAt(p.z) + localX, py, p.z);
       p.mesh.rotation.y += dt * 2.6;
 
-      const dx = playerX - p.mesh.position.x;
+      const dx = playerX - localX;
       const dy = playerWorldY - py;
       const dz = playerZ - p.z;
       if (dx * dx + dy * dy + dz * dz < 1.35 * 1.35) {

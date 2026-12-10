@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GamePhase } from './GameState';
-import { terrainHeightAt } from '../world/MostaWorld';
+import { roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
 
 const _targetPos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
@@ -89,12 +89,15 @@ export class CameraController {
 
     // Default gameplay chase camera targets (widened on portrait phones so all 3 lanes stay clear)
     const defaultFov = (hasBoost ? 72 : 58 + speedRatio * 5) + portrait * 11;
-    const desiredX = playerX * (0.65 - portrait * 0.12);
-    const desiredY = groundY + Math.max(playerY * 0.6, 0) + 4.7 + portrait * 0.45;
     const desiredZ = playerZ + (hasBoost ? 9.4 : 8.4) + portrait * 1.45;
+    const playerWorldX = roadCenterXAt(playerZ) + playerX;
+    const camCenterX = roadCenterXAt(playerZ + 5.5);
+    const desiredX = camCenterX + playerX * (0.65 - portrait * 0.12);
+    const desiredY = groundY + Math.max(playerY * 0.6, 0) + 4.7 + portrait * 0.45;
 
     const aheadY = terrainHeightAt(playerZ - 14);
-    const defaultLookX = playerX * 0.35;
+    const aheadX = roadCenterXAt(playerZ - 14);
+    const defaultLookX = aheadX * 0.72 + playerWorldX * 0.28 - playerX * 0.1;
     const defaultLookY =
       aheadY * 0.4 + groundY * 0.6 + 1.55 + playerY * 0.45 - portrait * 0.2;
     const defaultLookZ = playerZ - 12;

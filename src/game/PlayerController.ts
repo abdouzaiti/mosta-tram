@@ -14,7 +14,7 @@ import {
   HOVERBOARDS,
   LANE_POSITIONS,
 } from './GameState';
-import { terrainHeightAt } from '../world/MostaWorld';
+import { roadCenterXAt, roadCurveSlopeAt, terrainHeightAt } from '../world/MostaWorld';
 
 export class PlayerController {
   public readonly root = new THREE.Group();
@@ -830,7 +830,9 @@ export class PlayerController {
 
   private syncTransform() {
     const terrainY = terrainHeightAt(this.posZ);
-    this.root.position.set(this.posX, terrainY + this.posY, this.posZ);
+    const curveX = roadCenterXAt(this.posZ);
+    this.root.position.set(curveX + this.posX, terrainY + this.posY, this.posZ);
+    this.root.rotation.y = -Math.atan(roadCurveSlopeAt(this.posZ));
     // Keep contact shadow glued to surface below player
     const shadowScale = THREE.MathUtils.clamp(1 - (this.posY - this.groundOffsetOverride) * 0.15, 0.45, 1);
     this.shadowMesh.scale.setScalar(shadowScale);

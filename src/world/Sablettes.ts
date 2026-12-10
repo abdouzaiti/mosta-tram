@@ -7,7 +7,7 @@ import {
   createSablettesArcadePavilion,
   createSablettesRondPoint,
 } from './SablettesLandmarks';
-import { createSalamandreEntryPlaque, createSalamandreMuralBuilding } from './SalamandreLandmark';
+import { createSalamandreMuralBuilding } from './SalamandreLandmark';
 
 const duneScrubMat = new THREE.MeshStandardMaterial({ color: 0x5c7238, roughness: 0.94 });
 const woodFenceMat = new THREE.MeshStandardMaterial({ color: 0x8b6b49, roughness: 0.92 });
@@ -586,7 +586,7 @@ export function buildSablettesScenery(container: THREE.Group, segIndex: number) 
     container.add(yLamp);
 
     // Signature curved white-and-teak LED illuminated bench wall along promenade
-    if (b % 2 === 0 && !isRoundaboutMidBay && !(localSeg === 5 && b === 0)) {
+    if (b % 2 === 0 && !isRoundaboutMidBay) {
       const ledBench = getLedCurvedBenchWall();
       ledBench.position.set(-9.2, dy + 0.16, bz);
       container.add(ledBench);
@@ -620,14 +620,6 @@ export function buildSablettesScenery(container: THREE.Group, segIndex: number) 
     });
   }
 
-  // 4. Final segment of Sablettes (localSeg === 5): Salamandre Entry Plaque ("صلامندر") before corniche!
-  if (localSeg === 5) {
-    const plaqueDy = terrainHeightAt(segCenterZ - 18.0) - segBaseY;
-    const plaque = createSalamandreEntryPlaque();
-    plaque.position.set(-7.2, plaqueDy + 0.16, -18.0);
-    plaque.rotation.y = 0.28;
-    container.add(plaque);
-  }
 
   // 5. Right-Side (+X): White Arched Mediterranean Beachfront Pavilions & Blue-White Striped Umbrellas
   const hasLighthouse = localSeg === 3;

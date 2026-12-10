@@ -1,13 +1,12 @@
 import * as THREE from 'three';
-import { SEA_LEVEL } from './MostaWorld';
+import { SEA_LEVEL, TOTAL_CYCLE_METERS } from './MostaWorld';
 
-const OCEAN_WIDTH = 360;
+const OCEAN_WIDTH = 377;
 const OCEAN_LENGTH = 640;
-const SEG_X = 96;
+const SEG_X = 112;
 const SEG_Z = 160;
 const STEP_Z = OCEAN_LENGTH / SEG_Z; // 4.0m exact snap grid prevents vertex swimming
-const SHORE_X = -18.9;
-const TOTAL_CYCLE_METERS = 1584.0;
+const SHORE_X = -2.0;
 
 /**
  * Single continuous world-space Mediterranean Ocean surface (zero segment seams):
@@ -15,7 +14,7 @@ const TOTAL_CYCLE_METERS = 1584.0;
  * - 5-component Gerstner ocean swells evaluated purely in true world XZ coordinates
  * - High-frequency multi-octave animated ripple normal perturbation for GTA 5/6 sparkle
  * - Depth-based turquoise shallows -> emerald -> Mediterranean cobalt gradient + wave SSS
- * - Organic perforated shoreline swash & incoming surf whitecaps (no boxy strips)
+ * - Organic perforated shoreline swash & incoming surf whitecaps following curved corniche cliffs
  * - Soft depth-alpha feathering along Plage Les Sablettes golden beach slope
  */
 export class MediterraneanOcean {
@@ -45,10 +44,19 @@ export class MediterraneanOcean {
       vertexShader: /* glsl */ `
         uniform float uTime;
         uniform float uSeaLevel;
+        uniform float uCycleLen;
 
         varying vec3 vWorldPos;
         varying vec3 vMacroNormal;
         varying float vWaveHeight;
+
+        float computeCornicheCurveX(float worldZ) {
+          float w = mod(-worldZ + uCycleLen * 100.0, uCycleLen);
+          if (w < 770.0 || w > 1034.0) return 0.0;
+          float t = (w - 770.0) / 264.0;
+          float env = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.78, 0.94, t));
+          return (6.2 + 5.4 * sin(t * 3.14159265 * 3.2 - 1.5707963)) * env;
+        }
 
         // Smooth directional Gerstner wave accumulating height, horizontal chop & analytic derivatives
         void addGerstnerWave(
@@ -85,7 +93,8 @@ export class MediterraneanOcean {
           vec2 xz = baseWorld.xz;
 
           // Gently attenuate deep-water vertical swell height near the shore & beach slope
-          float shoreAtten = mix(0.28, 1.0, smoothstep(-19.0, -48.0, xz.x));
+          float localX = xz.x - computeCornicheCurveX(xz.y);
+          float shoreAtten = mix(0.28, 1.0, smoothstep(-19.0, -48.0, localX));
 
           vec3 offset = vec3(0.0);
           vec3 tangentX = vec3(1.0, 0.0, 0.0);
@@ -122,6 +131,13 @@ export class MediterraneanOcean {
         varying vec3 vWorldPos;
         varying vec3 vMacroNormal;
         varying float vWaveHeight;
+
+        float computeCornicheCurveX(float w) {
+          if (w < 770.0 || w > 1034.0) return 0.0;
+          float t = (w - 770.0) / 264.0;
+          float env = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.78, 0.94, t));
+          return (6.2 + 5.4 * sin(t * 3.14159265 * 3.2 - 1.5707963)) * env;
+        }
 
         // Fast seamless value noise for organic sea-foam & wind ripples (zero blocky artifacts)
         float hash21(vec2 p) {
@@ -195,19 +211,24 @@ export class MediterraneanOcean {
             vMacroNormal.z + microN.z * 0.82
           ));
 
-          // Cyclic zone distance w in [0, 1584) along Mostaganem coast
+          // Cyclic zone distance w in [0, 1848) along Mostaganem coast
           float w = mod(-vWorldPos.z + uCycleLen * 100.0, uCycleLen);
-          // 1 inside sandy Plage Les Sablettes bay (528..792m, smoothly feathered across both edges)
+          // 1 inside sandy Plage Les Sablettes bay (528..770m, smoothly feathered across both edges)
           float sablettesMask =
-            smoothstep(512.0, 542.0, w) * (1.0 - smoothstep(774.0, 808.0, w));
+            smoothstep(512.0, 542.0, w) * (1.0 - smoothstep(754.0, 788.0, w));
+
+          // Shift shore reference by road curve along Route du Littoral
+          float curveX = computeCornicheCurveX(vWorldPos.z);
+          float localShoreX = vWorldPos.x - curveX;
 
           // Analytical sloped sandy beach height in Sablettes for crystal shallow-water refraction & swash
           float shoreCurve = sin(vWorldPos.z * 0.045) * 0.85 + cos(vWorldPos.z * 0.019) * 0.55;
           float sandTopY = -0.30 - ((-13.6 - (vWorldPos.x - shoreCurve)) / 30.4) * 3.05;
-          float beachDepth = max((uSeaLevel + vWaveHeight) - sandTopY, 0.0);
+          float rawBeachDepth = (uSeaLevel + vWaveHeight) - sandTopY;
+          float beachDepth = max(rawBeachDepth, 0.0);
 
-          // Unified effective coastal depth (shallow near seawall/sand, deep offshore)
-          float wallShallow = clamp((-vWorldPos.x - 19.0) * 0.14, 0.0, 4.5);
+          // Unified effective coastal depth (shallow near seawall/sand/cliffs, deep offshore)
+          float wallShallow = clamp((-localShoreX - 18.0) * 0.14, 0.0, 4.5);
           float effDepth = mix(wallShallow + 0.55, beachDepth, sablettesMask);
 
           // 1. GTA 5 / GTA 6 Beer-Lambert water absorption colors
@@ -216,7 +237,7 @@ export class MediterraneanOcean {
           vec3 deepCobalt = mix(vec3(0.012, 0.14, 0.30), vec3(0.018, 0.11, 0.26), uSunsetBlend);
 
           float tMid = 1.0 - exp(-effDepth * 0.68);
-          float tDeep = smoothstep(-28.0, -95.0, vWorldPos.x);
+          float tDeep = smoothstep(-28.0, -95.0, localShoreX);
           vec3 bodyColor = mix(shallowAqua, midTeal, tMid);
           bodyColor = mix(bodyColor, deepCobalt, tDeep * 0.88);
 
@@ -257,17 +278,17 @@ export class MediterraneanOcean {
           float foamNoiseB = fbmFoam(vWorldPos.xz * vec2(1.15, 0.95) - vec2(uTime * 0.42, uTime * 0.18));
           float lacyPattern = smoothstep(0.36, 0.72, foamNoiseA * 0.62 + foamNoiseB * 0.48);
 
-          // Rhythmic incoming surf curl pulsing onto shore
-          float swashPhase = sin(vWorldPos.x * 0.52 + uTime * 1.75 + vWorldPos.z * 0.07);
-          float shoreBandSalamandre = (1.0 - smoothstep(-19.5, -26.2, vWorldPos.x)) * (1.0 - sablettesMask);
+          // Rhythmic incoming surf curl pulsing onto shore & curved cliffs
+          float swashPhase = sin(localShoreX * 0.52 + uTime * 1.75 + vWorldPos.z * 0.07);
+          float shoreBandSalamandre = (1.0 - smoothstep(-19.5, -26.2, localShoreX)) * (1.0 - sablettesMask);
           float shoreSwashSablettes =
             (1.0 - smoothstep(0.0, 0.42, beachDepth)) *
-            smoothstep(0.0, 0.04, beachDepth + 0.04) *
+            smoothstep(-0.04, 0.04, rawBeachDepth) *
             sablettesMask;
 
           float breakerZone =
-            smoothstep(-44.0, -29.0, vWorldPos.x) *
-            (1.0 - smoothstep(-25.5, -20.5, vWorldPos.x));
+            smoothstep(-44.0, -29.0, localShoreX) *
+            (1.0 - smoothstep(-25.5, -20.5, localShoreX));
           float waveCrestFoam =
             breakerZone * smoothstep(0.03, 0.19, vWaveHeight + swashPhase * 0.08);
 
@@ -283,7 +304,7 @@ export class MediterraneanOcean {
           color = mix(color, foamCol, foamAmount);
 
           // 6. Soft shallow-water alpha feathering over Sablettes wet sand (zero polygon cut!)
-          float sablettesAlpha = smoothstep(-0.02, 0.24, beachDepth + foamAmount * 0.05);
+          float sablettesAlpha = smoothstep(-0.03, 0.24, rawBeachDepth + foamAmount * 0.05);
           float alpha = mix(1.0, sablettesAlpha, sablettesMask);
 
           // 7. Seamless match to scene horizon fog

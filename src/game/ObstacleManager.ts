@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { audioManager } from './AudioManager';
 import { LANE_POSITIONS } from './GameState';
 import { bakeAndMergeGroup } from '../world/BuildingGenerator';
-import { terrainHeightAt, terrainSlopeAt } from '../world/MostaWorld';
+import {
+  TOTAL_CYCLE_METERS,
+  roadCenterXAt,
+  roadCurveSlopeAt,
+  terrainHeightAt,
+  terrainSlopeAt,
+} from '../world/MostaWorld';
 import { createBlueTram, getTramMetrics, onTramModelReady } from '../world/TramModel';
 
 export type ObstacleKind =
@@ -380,8 +386,10 @@ export class ObstacleManager {
   private syncObstacleTransform(obs: ActiveObstacle) {
     const y = terrainHeightAt(obs.z);
     const slope = terrainSlopeAt(obs.z);
-    obs.mesh.position.set(LANE_POSITIONS[obs.lane], y, obs.z);
-    obs.mesh.rotation.x = Math.atan(slope);
+    const yaw = -Math.atan(roadCurveSlopeAt(obs.z));
+    const wx = roadCenterXAt(obs.z) + LANE_POSITIONS[obs.lane] * Math.cos(yaw);
+    obs.mesh.position.set(wx, y, obs.z);
+    obs.mesh.rotation.set(Math.atan(slope), yaw, 0, 'YXZ');
   }
 
   private isLaneClearAheadForMovingTram(lane: number, spawnZ: number): boolean {
@@ -444,11 +452,10 @@ export class ObstacleManager {
 
     // Spawn new obstacle rows up to 175m ahead
     const difficulty = THREE.MathUtils.clamp(distanceMeters / 1600, 0, 1);
-    const totalCycle = 1584;
     while (this.spawnCursorZ > playerZ - 175) {
-      // Reserve clear roundabout passage around centered Sablettes Rond-Point (w = 530m mod 1584)
-      const cursorCycle = Math.floor(Math.max(0, -this.spawnCursorZ) / totalCycle);
-      const roundZ = -(cursorCycle * totalCycle + 530);
+      // Reserve clear roundabout passage around centered Sablettes Rond-Point (w = 530m mod TOTAL_CYCLE_METERS)
+      const cursorCycle = Math.floor(Math.max(0, -this.spawnCursorZ) / TOTAL_CYCLE_METERS);
+      const roundZ = -(cursorCycle * TOTAL_CYCLE_METERS + 530);
       if (this.spawnCursorZ <= roundZ + 34 && this.spawnCursorZ >= roundZ - 32) {
         if (cursorCycle > this.lastSpawnedRoundaboutCycle) {
           this.lastSpawnedRoundaboutCycle = cursorCycle;

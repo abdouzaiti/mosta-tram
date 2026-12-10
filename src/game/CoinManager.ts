@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LANE_POSITIONS } from './GameState';
 import { ObstacleKind } from './ObstacleManager';
-import { terrainHeightAt } from '../world/MostaWorld';
+import { roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
 
 interface CoinItem {
   active: boolean;
@@ -371,8 +371,9 @@ export class CoinManager {
         continue;
       }
       c.parked = false;
+      const wx = roadCenterXAt(c.z) + c.x;
       const wy = terrainHeightAt(c.z) + c.yOffset + Math.sin(this.spin + c.z * 0.4) * 0.1;
-      _dummy.position.set(c.x, wy, c.z);
+      _dummy.position.set(wx, wy, c.z);
       _dummy.rotation.set(0, this.spin + c.z * 0.15, 0);
       _dummy.scale.setScalar(1);
       _dummy.updateMatrix();
