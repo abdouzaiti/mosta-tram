@@ -7,6 +7,8 @@ import {
   createMostaBuilding,
 } from './BuildingGenerator';
 import { createEverestAcademyBuilding } from './EverestAcademyLandmark';
+import { terrainHeightAt } from './MostaWorld';
+import { createSalamandreEntryPlaque } from './SalamandreLandmark';
 
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.7 });
 const wireMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
@@ -45,6 +47,8 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
   const signs = ['Café Mosta', 'Salon Moderne', 'Superette', 'Pharmacie Centrale'];
 
   const hasEverestLeft = ((segIndex % 3) + 3) % 3 === 1;
+  // Last segment before Salamandre corniche (segIndex 11 -> 12, and subsequent loops)
+  const isBeforeSalamandre = ((segIndex % 36) + 36) % 36 === 11;
 
   for (let i = 0; i < 3; i++) {
     const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
@@ -52,7 +56,7 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
     const leftFrench = (segIndex + i) % 3 !== 2;
     const rightFrench = (segIndex + i) % 3 !== 0;
 
-    if (!(hasEverestLeft && i === 1)) {
+    if (!(hasEverestLeft && i === 1) && !(isBeforeSalamandre && i === 0)) {
       const bL = createMostaBuilding({
         width: 11.8,
         depth: 8.0,
@@ -86,12 +90,24 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
     container.add(everest);
   }
 
+  if (isBeforeSalamandre) {
+    // Place the "صلامندر" landmark welcome plaque prominently on the left plaza right before the corniche
+    const segCenterZ = -segIndex * SEGMENT_LENGTH;
+    const plaqueDy = terrainHeightAt(segCenterZ - 18.0) - terrainHeightAt(segCenterZ);
+    const plaque = createSalamandreEntryPlaque();
+    plaque.position.set(-7.1, plaqueDy + 0.16, -18.0);
+    plaque.rotation.y = 0.28;
+    container.add(plaque);
+  }
+
   container.add(getCatenarySystem());
 
   // Continuous avenue rows of box-trimmed Ficus trees & curb streetlights
   const treeZPositions = [-18.3, -11.0, -3.7, 3.7, 11.0, 18.3];
   treeZPositions.forEach((tz) => {
-    if (!(hasEverestLeft && Math.abs(tz) < 5)) {
+    const skipForEverest = hasEverestLeft && Math.abs(tz) < 5;
+    const skipForPlaque = isBeforeSalamandre && tz < -9;
+    if (!skipForEverest && !skipForPlaque) {
       const treeL = createBoulevardTree();
       treeL.position.set(-6.3, 0, tz);
       container.add(treeL);

@@ -5,6 +5,7 @@ import { disposeBuildingGeneratorCache } from '../world/BuildingGenerator';
 import { disposeEverestLandmarkCache } from '../world/EverestAcademyLandmark';
 import { disposeKharoubaPortailleCache } from '../world/KharoubaPortaille';
 import { disposeMonteeCache } from '../world/Montee';
+import { disposeSalamandreCache } from '../world/Salamandre';
 import { disposeSalamandreLandmarkCache } from '../world/SalamandreLandmark';
 import { textureLibrary } from '../world/ProceduralTextures';
 
@@ -232,6 +233,7 @@ export class SegmentManager {
     disposeMonteeCache();
     disposeKharoubaPortailleCache();
     disposeEverestLandmarkCache();
+    disposeSalamandreCache();
     disposeSalamandreLandmarkCache();
   }
 }

@@ -69,6 +69,112 @@ let muralMat: THREE.MeshStandardMaterial | null = null;
 let muralTex: THREE.CanvasTexture | null = null;
 let landmarkProto: THREE.Group | null = null;
 
+let entryPlaqueMat: THREE.MeshStandardMaterial | null = null;
+let entryPlaqueTex: THREE.CanvasTexture | null = null;
+let entryPlaqueProto: THREE.Group | null = null;
+
+const plaqueFrameMat = new THREE.MeshStandardMaterial({
+  color: 0xcbd5e1,
+  roughness: 0.28,
+  metalness: 0.78,
+});
+const plaqueGlowMat = new THREE.MeshStandardMaterial({
+  color: 0xfffbeb,
+  emissive: 0xfef08a,
+  emissiveIntensity: 2.0,
+});
+const plaqueAquaMat = new THREE.MeshStandardMaterial({
+  color: 0x7ec4b6,
+  roughness: 0.65,
+});
+
+function getEntryPlaqueMaterial(): THREE.MeshStandardMaterial {
+  if (entryPlaqueMat) return entryPlaqueMat;
+
+  const w = 1024;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Deep Mediterranean coastal navy-to-cerulean gradient
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#09244d');
+  bg.addColorStop(0.5, '#0f4488');
+  bg.addColorStop(1, '#082c5e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle decorative horizontal wave ribbons across lower edge
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(0, 388);
+  ctx.bezierCurveTo(280, 345, 620, 435, w, 372);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(126, 196, 182, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(0, 428);
+  ctx.bezierCurveTo(320, 462, 700, 392, w, 438);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp double coastal border (white outer, warm gold inner)
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(18, 18, w - 36, h - 36);
+  ctx.strokeStyle = '#eab308';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(32, 32, w - 64, h - 64);
+
+  // Top bilingual header
+  ctx.fillStyle = '#bae6fd';
+  ctx.textAlign = 'center';
+  ctx.font = '700 28px "Inter", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('CORNICHE DE MOSTAGANEM  •  ALGERIE', w / 2, 92);
+
+  // Hero Arabic calligraphy: "صلامندر"
+  ctx.save();
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 172px "Geeza Pro", "Tahoma", "Arial", sans-serif';
+  ctx.fillStyle = 'rgba(4, 15, 36, 0.55)';
+  ctx.fillText('صلامندر', w / 2 + 5, 294);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 4;
+  ctx.strokeText('صلامندر', w / 2, 286);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('صلامندر', w / 2, 286);
+  ctx.restore();
+
+  // Bottom ribbon text
+  ctx.fillStyle = '#fde68a';
+  ctx.textAlign = 'center';
+  ctx.font = '700 34px "Tahoma", "Inter", Arial, sans-serif';
+  ctx.fillText('كورنيش صلامندر   •   SALAMANDRE', w / 2, 415);
+
+  entryPlaqueTex = new THREE.CanvasTexture(canvas);
+  entryPlaqueTex.colorSpace = THREE.SRGBColorSpace;
+  entryPlaqueTex.anisotropy = 8;
+  entryPlaqueTex.needsUpdate = true;
+
+  entryPlaqueMat = new THREE.MeshStandardMaterial({
+    map: entryPlaqueTex,
+    roughness: 0.34,
+    metalness: 0.08,
+    emissive: 0x0a2e5c,
+    emissiveMap: entryPlaqueTex,
+    emissiveIntensity: 0.32,
+  });
+  return entryPlaqueMat;
+}
+
 /**
  * Generates a crisp 1024x1024 painted wall mural texture faithful to the iconic
  * Mostaganem Salamandre seafront building ("مستغانم بحر العيون" + Cap Ivi lighthouse).
@@ -458,15 +564,125 @@ export function createSalamandreMuralBuilding(): THREE.Group {
   return landmarkProto.clone(true);
 }
 
+/**
+ * Monumental coastal welcome plaque ("صلامندر") placed directly before entering
+ * the Salamandre corniche.
+ */
+export function createSalamandreEntryPlaque(): THREE.Group {
+  if (entryPlaqueProto) {
+    return entryPlaqueProto.clone(true);
+  }
+
+  const g = new THREE.Group();
+
+  // 1. Two-tier stepped stone & seafoam-aqua concrete pedestal
+  const lowerStep = new THREE.Mesh(
+    new THREE.BoxGeometry(5.1, 0.34, 1.7),
+    mats.concretePlaza
+  );
+  lowerStep.position.set(0, 0.17, 0);
+  lowerStep.receiveShadow = true;
+  lowerStep.castShadow = true;
+  g.add(lowerStep);
+
+  const upperStep = new THREE.Mesh(
+    new THREE.BoxGeometry(4.65, 0.38, 1.2),
+    plaqueAquaMat
+  );
+  upperStep.position.set(0, 0.53, 0);
+  upperStep.castShadow = true;
+  upperStep.receiveShadow = true;
+  g.add(upperStep);
+
+  // 2. Sculpted white coastal pylons flanking the signboard
+  [-2.15, 2.15].forEach((px) => {
+    const pillar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 3.65, 0.68),
+      mats.whiteBase
+    );
+    pillar.position.set(px, 2.52, 0);
+    pillar.castShadow = true;
+    g.add(pillar);
+
+    const accentCap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.22, 0.78),
+      mats.royalBlue
+    );
+    accentCap.position.set(px, 4.42, 0);
+    g.add(accentCap);
+  });
+
+  // 3. Stainless steel plaque frame + high-res "صلامندر" signboard (front + back)
+  const boardFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(4.15, 2.25, 0.32),
+    plaqueFrameMat
+  );
+  boardFrame.position.set(0, 2.85, 0);
+  boardFrame.castShadow = true;
+  g.add(boardFrame);
+
+  const plaqueFaceMat = getEntryPlaqueMaterial();
+  const frontFace = new THREE.Mesh(new THREE.PlaneGeometry(3.92, 1.98), plaqueFaceMat);
+  frontFace.position.set(0, 2.85, 0.17);
+  g.add(frontFace);
+
+  const backFace = new THREE.Mesh(new THREE.PlaneGeometry(3.92, 1.98), plaqueFaceMat);
+  backFace.position.set(0, 2.85, -0.17);
+  backFace.rotation.y = Math.PI;
+  g.add(backFace);
+
+  // 4. Curved coastal wave crown & warm-white architectural uplight bar
+  const topCrown = new THREE.Mesh(
+    new THREE.BoxGeometry(4.85, 0.24, 0.54),
+    mats.royalBlue
+  );
+  topCrown.position.set(0, 4.18, 0);
+  g.add(topCrown);
+
+  const ledStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(3.85, 0.08, 0.14),
+    plaqueGlowMat
+  );
+  ledStrip.position.set(0, 4.02, 0.24);
+  g.add(ledStrip);
+
+  const lowerWashStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(3.85, 0.08, 0.14),
+    plaqueGlowMat
+  );
+  lowerWashStrip.position.set(0, 1.66, 0.24);
+  g.add(lowerWashStrip);
+
+  // Decorative coastal planter boxes flanking the plinth
+  [-2.1, 2.1].forEach((bx) => {
+    const bush = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.45, 1),
+      mats.foliageGreen
+    );
+    bush.scale.set(1.1, 0.75, 0.9);
+    bush.position.set(bx, 0.85, 0.58);
+    g.add(bush);
+  });
+
+  entryPlaqueProto = bakeAndMergeGroup(g);
+  return entryPlaqueProto.clone(true);
+}
+
 export function disposeSalamandreLandmarkCache() {
-  if (landmarkProto) {
-    landmarkProto.traverse((obj) => {
+  const disposeGroup = (grp: THREE.Group | null) => {
+    if (!grp) return;
+    grp.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         (obj as THREE.Mesh).geometry.dispose();
       }
     });
-    landmarkProto = null;
-  }
+  };
+
+  disposeGroup(landmarkProto);
+  landmarkProto = null;
+  disposeGroup(entryPlaqueProto);
+  entryPlaqueProto = null;
+
   if (muralMat) {
     muralMat.dispose();
     muralMat = null;
@@ -474,5 +690,13 @@ export function disposeSalamandreLandmarkCache() {
   if (muralTex) {
     muralTex.dispose();
     muralTex = null;
+  }
+  if (entryPlaqueMat) {
+    entryPlaqueMat.dispose();
+    entryPlaqueMat = null;
+  }
+  if (entryPlaqueTex) {
+    entryPlaqueTex.dispose();
+    entryPlaqueTex = null;
   }
 }
