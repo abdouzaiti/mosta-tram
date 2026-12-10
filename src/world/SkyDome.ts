@@ -23,6 +23,8 @@ export class SkyDome {
         uSunDir: { value: new THREE.Vector3(-0.42, 0.28, -0.86).normalize() },
       },
       vertexShader: `
+        precision highp float;
+        precision highp int;
         varying vec3 vWorldDir;
         void main() {
           vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
@@ -31,6 +33,8 @@ export class SkyDome {
         }
       `,
       fragmentShader: `
+        precision highp float;
+        precision highp int;
         uniform float uTime;
         uniform vec3 uZenithColor;
         uniform vec3 uHorizonColor;

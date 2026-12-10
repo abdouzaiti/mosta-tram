@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bakeAndMergeGroup } from './BuildingGenerator';
-import { textureLibrary } from './ProceduralTextures';
+import { safeRoundRect, textureLibrary } from './ProceduralTextures';
 
 const stuccoNormal = textureLibrary.getStuccoNormalMap();
 const wallNormalScale = new THREE.Vector2(0.45, 0.45);
@@ -364,7 +364,7 @@ function getLighthouseMuralMaterial(): THREE.MeshStandardMaterial {
   ctx.fillStyle = '#1e293b';
   [615, 735].forEach((wy) => {
     ctx.beginPath();
-    ctx.roundRect(lx - 16, wy, 26, 44, [13, 13, 2, 2]);
+    safeRoundRect(ctx, lx - 16, wy, 26, 44, [13, 13, 2, 2]);
     ctx.fill();
   });
 

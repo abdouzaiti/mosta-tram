@@ -6,6 +6,33 @@ export function setTextureMaxAnisotropy(val: number) {
   maxAnisotropy = Math.max(1, Math.min(val, 16));
 }
 
+export function safeRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number | number[] = 0
+) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  let radius = 0;
+  if (typeof r === 'number') {
+    radius = r;
+  } else if (Array.isArray(r) && r.length > 0) {
+    radius = r[0];
+  }
+  radius = Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2);
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
   canvas.width = w;

@@ -18,17 +18,36 @@ preloadAllGameAssets();
 export default function App() {
   const engineRef = useRef<GameEngine | null>(null);
   const [assetsReady, setAssetsReady] = useState(() => areGameAssetsReady());
+  const [showPlayNow, setShowPlayNow] = useState(false);
   const phase = useGameStore((s) => s.phase);
   const activeModal = useGameStore((s) => s.activeModal);
 
   useEffect(() => {
     if (assetsReady) return;
     let active = true;
-    preloadAllGameAssets().then(() => {
+
+    // Show "Start Now" button after 1.5s so user is never stuck
+    const timer = setTimeout(() => {
+      if (active) setShowPlayNow(true);
+    }, 1500);
+
+    // Fallback: auto-launch after 3.5s no matter what
+    const maxTimer = setTimeout(() => {
       if (active) setAssetsReady(true);
-    });
+    }, 3500);
+
+    preloadAllGameAssets()
+      .then(() => {
+        if (active) setAssetsReady(true);
+      })
+      .catch(() => {
+        if (active) setAssetsReady(true);
+      });
+
     return () => {
       active = false;
+      clearTimeout(timer);
+      clearTimeout(maxTimer);
     };
   }, [assetsReady]);
 
@@ -44,8 +63,18 @@ export default function App() {
           </h1>
           <div className="flex items-center justify-center gap-2.5 text-sm font-medium text-slate-200">
             <Loader2 className="w-5 h-5 animate-spin text-sky-400 shrink-0" />
-            <span>Loading 3D models...</span>
+            <span>Loading 3D world...</span>
           </div>
+
+          {showPlayNow && (
+            <button
+              type="button"
+              onClick={() => setAssetsReady(true)}
+              className="mt-4 w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-slate-950 font-extrabold text-sm tracking-wide transition-all cursor-pointer shadow-lg shadow-sky-500/25"
+            >
+              Start Game Now
+            </button>
+          )}
         </div>
       </main>
     );

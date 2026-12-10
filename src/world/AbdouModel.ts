@@ -145,8 +145,11 @@ function applyHumanoidSkinning(geo: THREE.BufferGeometry, scaleFactor: number) {
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
 }
 
+const fallbackLogoTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
+fallbackLogoTex.needsUpdate = true;
+
 const logoUniforms = {
-  uClubLogoMap: { value: null as THREE.Texture | null },
+  uClubLogoMap: { value: fallbackLogoTex as THREE.Texture },
   uClubLogoReady: { value: 0 },
 };
 

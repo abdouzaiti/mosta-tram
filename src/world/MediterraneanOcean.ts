@@ -42,6 +42,9 @@ export class MediterraneanOcean {
         uSeaLevel: { value: SEA_LEVEL },
       },
       vertexShader: /* glsl */ `
+        precision highp float;
+        precision highp int;
+
         uniform float uTime;
         uniform float uSeaLevel;
         uniform float uCycleLen;
@@ -51,7 +54,7 @@ export class MediterraneanOcean {
         varying float vWaveHeight;
 
         float computeCornicheCurveX(float worldZ) {
-          float w = mod(-worldZ + uCycleLen * 100.0, uCycleLen);
+          float w = mod(mod(-worldZ, uCycleLen) + uCycleLen, uCycleLen);
           if (w < 770.0 || w > 1298.0) return 0.0;
           float t = (w - 770.0) / 528.0;
           float env = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.88, 0.96, t));
@@ -116,6 +119,9 @@ export class MediterraneanOcean {
         }
       `,
       fragmentShader: /* glsl */ `
+        precision highp float;
+        precision highp int;
+
         uniform float uTime;
         uniform float uSunsetBlend;
         uniform vec3 uSkyZenithColor;
@@ -211,8 +217,8 @@ export class MediterraneanOcean {
             vMacroNormal.z + microN.z * 0.82
           ));
 
-          // Cyclic zone distance w in [0, 2112) along Mostaganem coast
-          float w = mod(-vWorldPos.z + uCycleLen * 100.0, uCycleLen);
+          // Cyclic zone distance w in [0, 2112) along Mostaganem coast (safe positive modulo)
+          float w = mod(mod(-vWorldPos.z, uCycleLen) + uCycleLen, uCycleLen);
           // 1 inside sandy Plage Les Sablettes bay (528..770m, smoothly feathered across both edges)
           float sablettesMask =
             smoothstep(512.0, 542.0, w) * (1.0 - smoothstep(754.0, 788.0, w));

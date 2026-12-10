@@ -43,12 +43,16 @@ function detectSoftwareWebGL(): boolean {
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) || '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
   } catch {
-    return true;
+    return false;
   }
 }
+
+const isMobileDevice =
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
 const _zenithA = new THREE.Color();
 const _zenithB = new THREE.Color();
@@ -104,17 +108,33 @@ export class GameEngine {
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    let rendererInstance: THREE.WebGLRenderer;
+    try {
+      rendererInstance = new THREE.WebGLRenderer({
+        antialias: !this.isSoftwareGl && !isMobileDevice,
+        powerPreference: isMobileDevice ? 'default' : 'high-performance',
+      });
+    } catch {
+      try {
+        rendererInstance = new THREE.WebGLRenderer({
+          antialias: false,
+          powerPreference: 'default',
+        });
+      } catch {
+        rendererInstance = new THREE.WebGLRenderer();
+      }
+    }
+    this.renderer = rendererInstance;
+
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = isMobileDevice
+      ? THREE.BasicShadowMap
+      : THREE.PCFSoftShadowMap;
     this.renderer.setSize(width, height);
-    setTextureMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
+    setTextureMaxAnisotropy(isMobileDevice ? 2 : this.renderer.capabilities.getMaxAnisotropy());
 
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
@@ -150,7 +170,8 @@ export class GameEngine {
     this.sunLight = new THREE.DirectionalLight(ZONES.historic.sunColor, 2.55);
     this.sunLight.position.set(-28, 38, -20);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    const initialShadow = isMobileDevice ? 1024 : 2048;
+    this.sunLight.shadow.mapSize.set(initialShadow, initialShadow);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 115;
     this.sunLight.shadow.camera.left = -28;
@@ -212,7 +233,11 @@ export class GameEngine {
         });
 
     if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch (err) {
+        console.warn('Initial scene compilation skipped:', err);
+      }
     }
 
     window.addEventListener('resize', this.handleResize);
@@ -222,12 +247,19 @@ export class GameEngine {
       this.resizeObserver.observe(container);
     }
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.startLoop();
   }
 
   private handleContextLost = (e: Event) => {
     e.preventDefault();
+    this.needsRender = false;
+  };
+
+  private handleContextRestored = () => {
+    this.needsRender = true;
+    this.handleResize();
   };
 
   private handleVisibilityChange = () => {
@@ -265,7 +297,9 @@ export class GameEngine {
       return;
     }
 
-    const targetShadow = quality === 'low' ? 1024 : quality === 'medium' ? 1536 : 2048;
+    const targetShadow = isMobileDevice
+      ? (quality === 'low' ? 512 : quality === 'medium' ? 768 : 1024)
+      : (quality === 'low' ? 1024 : quality === 'medium' ? 1536 : 2048);
     if (targetShadow !== this.currentShadowSize) {
       this.currentShadowSize = targetShadow;
       this.sunLight.shadow.mapSize.set(targetShadow, targetShadow);
@@ -276,7 +310,9 @@ export class GameEngine {
       this.sunLight.shadow.needsUpdate = true;
     }
 
-    const maxDpr = quality === 'low' ? 1.25 : quality === 'medium' ? 1.75 : 2;
+    const maxDpr = isMobileDevice
+      ? (quality === 'low' ? 1.0 : quality === 'medium' ? 1.25 : 1.5)
+      : (quality === 'low' ? 1.25 : quality === 'medium' ? 1.75 : 2);
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;

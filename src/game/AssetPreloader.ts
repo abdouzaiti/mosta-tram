@@ -15,7 +15,10 @@ export function areGameAssetsReady(): boolean {
 /**
  * Downloads and prepares all GLB models (Abdou + Blue Tram + Moto) and
  * core textures (Mosta Run Club shirt logo + Mosta Coin + Everest Academy logo)
- * before mounting the 3D scene so frame 0 renders with zero pop-in.
+ * before mounting the 3D scene.
+ * Includes a 3000ms safety timeout so mobile connections (4G/5G on iPhone)
+ * never hang on the loading screen; models fall back seamlessly to procedural variants
+ * and swap in as soon as they finish downloading.
  */
 export function preloadAllGameAssets(): Promise<void> {
   if (assetsReady) return Promise.resolve();
@@ -23,15 +26,25 @@ export function preloadAllGameAssets(): Promise<void> {
 
   THREE.Cache.enabled = true;
 
-  preloadPromise = Promise.all([
+  const loadAll = Promise.allSettled([
     preloadAbdouModel(),
     preloadTramModel(),
     preloadMotoModel(),
     preloadCoinAssets(),
     preloadEverestAssets(),
-  ]).then(() => {
-    assetsReady = true;
+  ]);
+
+  const timeout = new Promise<void>((resolve) => {
+    setTimeout(resolve, 3000);
   });
+
+  preloadPromise = Promise.race([loadAll, timeout])
+    .then(() => {
+      assetsReady = true;
+    })
+    .catch(() => {
+      assetsReady = true;
+    });
 
   return preloadPromise;
 }

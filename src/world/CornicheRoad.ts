@@ -9,7 +9,7 @@ import {
   terrainHeightAt,
   terrainSlopeAt,
 } from './MostaWorld';
-import { textureLibrary } from './ProceduralTextures';
+import { safeRoundRect, textureLibrary } from './ProceduralTextures';
 import { createSalamandreEntryPlaque } from './SalamandreLandmark';
 
 // --- Cached procedural textures & materials ---
@@ -335,7 +335,7 @@ function ensureMaterials() {
     for (let i = 0; i < 4; i++) {
       ctx.fillStyle = i % 2 === 0 ? '#b91c1c' : '#f8fafc';
       ctx.beginPath();
-      ctx.roundRect(28, i * 64 + 4, 72, 54, 12);
+      safeRoundRect(ctx, 28, i * 64 + 4, 72, 54, 12);
       ctx.fill();
     }
     tactileMedianTex = new THREE.CanvasTexture(c);

@@ -17,16 +17,21 @@ class AudioManager {
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-      this.sfxGain = this.ctx.createGain();
-      this.musicGain = this.ctx.createGain();
-      this.sfxGain.connect(this.ctx.destination);
-      this.musicGain.connect(this.ctx.destination);
-      this.syncVolumes();
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+        this.sfxGain = this.ctx.createGain();
+        this.musicGain = this.ctx.createGain();
+        this.sfxGain.connect(this.ctx.destination);
+        this.musicGain.connect(this.ctx.destination);
+        this.syncVolumes();
+      } catch (err) {
+        console.warn('AudioContext creation blocked or unavailable:', err);
+        return null;
+      }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
