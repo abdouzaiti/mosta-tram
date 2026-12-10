@@ -1,0 +1,169 @@
+import {
+  Magnet,
+  Pause,
+  Shield,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
+import { audioManager } from '../game/AudioManager';
+import { PowerUpType, ZONES } from '../game/GameState';
+import { useGameStore } from '../store/useGameStore';
+
+interface GameHUDProps {
+  onActivateHoverboard: () => void;
+}
+
+const POWER_LABELS: Record<PowerUpType, { label: string; color: string }> = {
+  magnet: { label: 'Magnet', color: 'bg-rose-500' },
+  shield: { label: 'Shield', color: 'bg-sky-400' },
+  boost: { label: 'Turbo Rush', color: 'bg-amber-400' },
+  multiplier: { label: '2x Score', color: 'bg-emerald-400' },
+  hoverboard: { label: 'Hoverboard', color: 'bg-violet-400' },
+};
+
+function PowerIcon({ type }: { type: PowerUpType }) {
+  switch (type) {
+    case 'magnet':
+      return <Magnet className="w-4 h-4 text-rose-400" />;
+    case 'shield':
+      return <Shield className="w-4 h-4 text-sky-400" />;
+    case 'boost':
+      return <Zap className="w-4 h-4 text-amber-400" />;
+    case 'multiplier':
+      return <Sparkles className="w-4 h-4 text-emerald-400" />;
+    case 'hoverboard':
+      return <Zap className="w-4 h-4 text-violet-400" />;
+  }
+}
+
+export function GameHUD({ onActivateHoverboard }: GameHUDProps) {
+  const score = useGameStore((s) => s.score);
+  const runCoins = useGameStore((s) => s.runCoins);
+  const distance = useGameStore((s) => s.distance);
+  const multiplier = useGameStore((s) => s.multiplier);
+  const currentZone = useGameStore((s) => s.currentZone);
+  const activePowerUps = useGameStore((s) => s.activePowerUps);
+  const hoverboardCharges = useGameStore((s) => s.hoverboardCharges);
+  const muted = useGameStore((s) => s.settings.muted);
+  const pauseRun = useGameStore((s) => s.pauseRun);
+  const toggleMute = useGameStore((s) => s.toggleMute);
+
+  const zoneMeta = ZONES[currentZone];
+  const isBoardActive = activePowerUps.some((p) => p.type === 'hoverboard');
+
+  return (
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-5 safe-top safe-bottom">
+      {/* Top Row: Score / District on left, Coins / Pause on right */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="bg-[#0b1929]/85 border border-white/15 rounded-xl px-3.5 py-2.5">
+          <div className="flex items-baseline gap-2">
+            <span className="font-mono-num text-2xl sm:text-3xl font-bold text-white leading-none">
+              {score.toLocaleString()}
+            </span>
+            {multiplier > 1 && (
+              <span className="text-xs font-bold text-emerald-400">
+                {multiplier}x
+              </span>
+            )}
+          </div>
+          <div className="mt-1 flex items-center gap-2 text-xs text-slate-300">
+            <span className="font-medium text-sky-300">{zoneMeta.name}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-num">{distance}m</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <div className="bg-[#0b1929]/85 border border-white/15 rounded-xl px-3.5 py-2.5 flex items-center gap-2 min-h-[44px]">
+            <img src="/coin.png" alt="Coin" className="w-5 h-5 object-contain shrink-0" />
+            <span className="font-mono-num text-base font-bold text-amber-300">
+              {runCoins.toLocaleString()}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => toggleMute()}
+            aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#0b1929]/85 border border-white/15 text-slate-100 hover:bg-[#132942] cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              audioManager.playButton();
+              pauseRun();
+            }}
+            aria-label="Pause game"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#0b1929]/85 border border-white/15 text-white hover:bg-[#132942] cursor-pointer"
+          >
+            <Pause className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom Row: Active Power-Ups + Hoverboard Action */}
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-col gap-2 max-w-[200px]">
+          {activePowerUps.map((p) => {
+            const pct = Math.max(0, Math.min(100, (p.remaining / p.duration) * 100));
+            const meta = POWER_LABELS[p.type];
+            return (
+              <div
+                key={p.type}
+                className="bg-[#0b1929]/88 border border-white/15 rounded-lg px-3 py-1.5"
+              >
+                <div className="flex items-center justify-between gap-3 text-xs text-white mb-1">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <PowerIcon type={p.type} />
+                    {meta.label}
+                  </span>
+                  <span className="font-mono-num text-slate-300">
+                    {Math.ceil(p.remaining)}s
+                  </span>
+                </div>
+                <div className="h-1 w-full bg-white/15 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full ${meta.color} transition-all duration-100`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col items-end gap-2 pointer-events-auto">
+          {distance < 35 && (
+            <div className="bg-[#0b1929]/80 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-slate-200 pointer-events-none">
+              Swipe or Arrows / WASD · Space Jump
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={hoverboardCharges <= 0 || isBoardActive}
+            onClick={onActivateHoverboard}
+            className={`min-h-[48px] px-4 py-2 rounded-xl border font-semibold text-sm flex items-center gap-2 transition-colors ${
+              isBoardActive
+                ? 'bg-violet-500/80 border-violet-300 text-white'
+                : hoverboardCharges > 0
+                ? 'bg-[#0b1929]/88 border-sky-400/50 text-white hover:bg-[#132942] cursor-pointer'
+                : 'bg-[#0b1929]/60 border-white/10 text-slate-500 cursor-not-allowed'
+            }`}
+          >
+            <Zap className="w-4 h-4 text-sky-400" />
+            <span>Hoverboard</span>
+            <span className="font-mono-num text-xs text-sky-300">
+              {hoverboardCharges}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
