@@ -60,7 +60,7 @@ export function resolveCollisions(
       continue;
     }
 
-    const obsGroundY = terrainHeightAt(obs.z);
+    const obsGroundY = terrainHeightAt(player.posZ);
     const obsMinY = obsGroundY + obs.clearanceBottom;
     const obsMaxY = obsGroundY + obs.height;
 

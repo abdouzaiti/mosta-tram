@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH, ZoneId } from './GameState';
 import { getZoneAtDistance, populateZoneScenery, terrainHeightAt } from '../world/MostaWorld';
 import { disposeBuildingGeneratorCache } from '../world/BuildingGenerator';
+import { disposeKharoubaPortailleCache } from '../world/KharoubaPortaille';
+import { disposeMonteeCache } from '../world/Montee';
+import { disposeSalamandreLandmarkCache } from '../world/SalamandreLandmark';
 import { textureLibrary } from '../world/ProceduralTextures';
 
 interface WorldSegment {
@@ -225,5 +228,8 @@ export class SegmentManager {
     this.curbMat.dispose();
     this.sidewalkMat.dispose();
     disposeBuildingGeneratorCache();
+    disposeMonteeCache();
+    disposeKharoubaPortailleCache();
+    disposeSalamandreLandmarkCache();
   }
 }

@@ -4,7 +4,6 @@ import {
   bakeAndMergeGroup,
   createBoulevardTree,
   createMostaBuilding,
-  createPalmTree,
 } from './BuildingGenerator';
 import { textureLibrary } from './ProceduralTextures';
 
@@ -135,15 +134,15 @@ function createBordjEttorkRidge(): THREE.Group {
 }
 
 export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
-  const wallPalette: ('cream' | 'white' | 'ochre' | 'sand')[] = [
+  const wallPalette: ('butter' | 'cream' | 'sand' | 'white')[] = [
+    'butter',
     'cream',
-    'ochre',
-    'white',
+    'butter',
     'sand',
   ];
   const signs = ['Café El Bahdja', 'Librairie Tidjdit', 'Pâtisserie Mosta', 'Artisanat Tobana'];
 
-  // Organic historic facades on both sides (Tigditt / Tobana urban rhythm)
+  // Classic Mostaganem French colonial Haussmann facades on both sides
   const stepZ = SEGMENT_LENGTH / 3;
   for (let i = 0; i < 3; i++) {
     const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
@@ -151,12 +150,12 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
 
     // Left building (unless City Hall or Fort takes slot)
     if (!(segIndex % 4 === 1 && i === 1)) {
-      const hL = 10 + (seed % 4) * 2.6;
+      const hL = 13.6 + (seed % 3) * 1.4;
       const bL = createMostaBuilding({
-        width: 11.5,
+        width: 11.8,
         depth: 7.5,
         height: hL,
-        style: 'historic',
+        style: 'french',
         wallColor: wallPalette[seed % wallPalette.length],
         signLabel: i === 0 ? signs[seed % signs.length] : undefined,
       });
@@ -167,12 +166,12 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
 
     // Right building (unless City Hall landmark sits here)
     if (!(segIndex % 4 === 2 && i === 1)) {
-      const hR = 11 + ((seed + 2) % 4) * 2.8;
+      const hR = 13.8 + ((seed + 2) % 3) * 1.5;
       const bR = createMostaBuilding({
-        width: 11.5,
+        width: 11.8,
         depth: 7.5,
         height: hR,
-        style: 'historic',
+        style: 'french',
         wallColor: wallPalette[(seed + 1) % wallPalette.length],
         signLabel: i === 2 ? signs[(seed + 1) % signs.length] : undefined,
       });
@@ -194,21 +193,16 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
     container.add(hall);
   }
 
-  // Whitewash-trunk boulevard trees
-  [-13, 13].forEach((tz) => {
+  // Continuous Mostaganem avenue colonnade of box-trimmed Ficus trees
+  const treeZPositions = [-18.3, -11.0, -3.7, 3.7, 11.0, 18.3];
+  treeZPositions.forEach((tz) => {
     const treeL = createBoulevardTree();
-    treeL.position.set(-6.1, 0, tz);
+    treeL.position.set(-5.85, 0, tz);
     const treeR = createBoulevardTree();
-    treeR.position.set(6.1, 0, -tz);
+    treeR.position.set(5.85, 0, tz);
+    treeR.rotation.y = Math.PI;
     container.add(treeL, treeR);
   });
-
-  // Occasional palm near historic plaza
-  if (segIndex % 2 === 0) {
-    const palm = createPalmTree(9.2);
-    palm.position.set(6.4, 0, 0);
-    container.add(palm);
-  }
 
   // Festive Mostaganem street banners suspended overhead
   if (segIndex % 2 === 1) {

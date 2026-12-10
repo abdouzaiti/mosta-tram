@@ -6,6 +6,7 @@ import {
   createMostaBuilding,
   createPalmTree,
 } from './BuildingGenerator';
+import { createSalamandreMuralBuilding } from './SalamandreLandmark';
 
 // Shared animated Mediterranean ocean shader material (extended MeshPhysicalMaterial)
 const seaUniforms = { uTime: { value: 0 } };
@@ -171,9 +172,11 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
     container.add(lamp);
   });
 
+  const hasLandmark = ((segIndex % 3) + 3) % 3 === 2;
   const stepZ = SEGMENT_LENGTH / 3;
   const signs = ['Glacier Salamandre', 'Port de Plaisance', 'Resto El Mourjane'];
   for (let i = 0; i < 3; i++) {
+    if (hasLandmark && i > 0) continue;
     const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
     const colors: ('cream' | 'white' | 'sand')[] = ['white', 'cream', 'sand'];
     const bR = createMostaBuilding({
@@ -189,7 +192,13 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
     container.add(bR);
   }
 
+  if (hasLandmark) {
+    const muralBuilding = createSalamandreMuralBuilding();
+    muralBuilding.position.set(12.3, 0, 3.0);
+    container.add(muralBuilding);
+  }
+
   const palmR = createPalmTree(8.6);
-  palmR.position.set(6.2, 0, -9);
+  palmR.position.set(6.2, 0, hasLandmark ? -11.5 : -9);
   container.add(palmR);
 }

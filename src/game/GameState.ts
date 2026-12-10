@@ -5,6 +5,7 @@ export type ZoneId =
   | 'modern'
   | 'salamandre'
   | 'sablettes'
+  | 'montee'
   | 'kharouba';
 
 export interface ZoneMeta {
@@ -69,10 +70,22 @@ export const ZONES: Record<ZoneId, ZoneMeta> = {
     ambientSky: 0xf5b887,
     ambientGround: 0xc99c72,
   },
+  montee: {
+    id: 'montee',
+    name: 'Montée Kharouba',
+    subtitle: 'Elevated Bridge to the Heights',
+    skyTop: 0x196ab5,
+    skyHorizon: 0xbce3fa,
+    fogColor: 0xcfe8f7,
+    sunColor: 0xfff2d6,
+    sunIntensity: 2.45,
+    ambientSky: 0x91ccf5,
+    ambientGround: 0xbcb3a4,
+  },
   kharouba: {
     id: 'kharouba',
     name: 'Kharouba',
-    subtitle: 'University Avenue & Heights',
+    subtitle: 'City Avenue & Forest Gateway',
     skyTop: 0x1a72bd,
     skyHorizon: 0xb5def5,
     fogColor: 0xcbe5f5,
@@ -88,6 +101,7 @@ export const ZONE_SEQUENCE: ZoneId[] = [
   'modern',
   'salamandre',
   'sablettes',
+  'montee',
   'kharouba',
 ];
 

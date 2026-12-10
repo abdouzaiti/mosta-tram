@@ -3,6 +3,7 @@ import { SEGMENT_LENGTH } from '../game/GameState';
 import { bakeAndMergeGroup, createMostaBuilding, createPalmTree } from './BuildingGenerator';
 import { textureLibrary } from './ProceduralTextures';
 import { createMediterraneanWaterMaterial } from './Salamandre';
+import { createSalamandreMuralBuilding } from './SalamandreLandmark';
 
 const sunsetSeaMat = createMediterraneanWaterMaterial(true);
 
@@ -80,25 +81,48 @@ export function buildSablettesScenery(container: THREE.Group, segIndex: number) 
   sea.position.set(-115, -1.25, 0);
   container.add(sea);
 
-  const stepZ = SEGMENT_LENGTH / 2;
-  for (let i = 0; i < 2; i++) {
-    const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
-    const villa = createMostaBuilding({
-      width: 14.5,
-      depth: 8.2,
-      height: 6.8 + ((segIndex + i) % 2) * 2.8,
+  const hasLandmark = ((segIndex % 3) + 3) % 3 === 1;
+  if (hasLandmark) {
+    const backVilla = createMostaBuilding({
+      width: 11.4,
+      depth: 8.0,
+      height: 7.4,
       style: 'coastal',
-      wallColor: i % 2 === 0 ? 'white' : 'sand',
-      signLabel: i === 0 ? 'Plage Les Sablettes' : undefined,
+      wallColor: 'sand',
+      signLabel: 'Plage Les Sablettes',
     });
-    villa.rotation.y = -Math.PI / 2;
-    villa.position.set(11.6, 0, zPos);
-    container.add(villa);
-  }
+    backVilla.rotation.y = -Math.PI / 2;
+    backVilla.position.set(11.6, 0, -15.2);
+    container.add(backVilla);
 
-  [-12, 12].forEach((z) => {
+    const muralBuilding = createSalamandreMuralBuilding();
+    muralBuilding.position.set(12.3, 0, 3.0);
+    container.add(muralBuilding);
+
     const palm = createPalmTree(9.0);
-    palm.position.set(6.5, 0, z);
+    palm.position.set(6.5, 0, -12);
     container.add(palm);
-  });
+  } else {
+    const stepZ = SEGMENT_LENGTH / 2;
+    for (let i = 0; i < 2; i++) {
+      const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
+      const villa = createMostaBuilding({
+        width: 14.5,
+        depth: 8.2,
+        height: 6.8 + ((segIndex + i) % 2) * 2.8,
+        style: 'coastal',
+        wallColor: i % 2 === 0 ? 'white' : 'sand',
+        signLabel: i === 0 ? 'Plage Les Sablettes' : undefined,
+      });
+      villa.rotation.y = -Math.PI / 2;
+      villa.position.set(11.6, 0, zPos);
+      container.add(villa);
+    }
+
+    [-12, 12].forEach((z) => {
+      const palm = createPalmTree(9.0);
+      palm.position.set(6.5, 0, z);
+      container.add(palm);
+    });
+  }
 }

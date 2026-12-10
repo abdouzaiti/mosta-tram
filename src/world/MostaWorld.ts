@@ -2,23 +2,38 @@ import * as THREE from 'three';
 import { ZONE_SEQUENCE, ZoneId } from '../game/GameState';
 import { buildHistoricScenery } from './HistoricMosta';
 import { buildKharoubaScenery } from './Kharouba';
+import { buildMonteeScenery } from './Montee';
 import { buildModernScenery } from './ModernMosta';
 import { buildSablettesScenery } from './Sablettes';
 import { buildSalamandreScenery } from './Salamandre';
 
-const ZONE_SPAN_METERS = 360;
+const ZONE_SPAN_METERS = 264; // Exact 6 * 44m segments per district
 
 /**
- * Mostaganem's amphitheater coastal topography:
- * Smooth, gentle hills (flat near z = 0 for menu showcase, rolling ±2.8m across the city).
+ * Mostaganem's coastal amphitheater + Montée Kharouba viaduct topography:
+ * - Flat at start (0m) for clean menu showcase
+ * - Gentle coastal hills across Historic, Modern, Salamandre & Sablettes
+ * - Smooth steep viaduct climb ("la montée") up +10.5m to the Kharouba plateau
+ * - Level +10.5m Kharouba plateau (City on right, Forest + Portaille on left)
+ * - Smooth exit ramp returning seamlessly to 0m before the next loop
  */
 export function terrainHeightAt(z: number): number {
-  const dist = Math.abs(z);
-  const ramp = THREE.MathUtils.smoothstep(dist, 15, 70);
-  const hill =
-    Math.sin(z * 0.022) * 1.9 +
-    Math.sin(z * 0.0095 + 1.1) * 1.3;
-  return hill * ramp;
+  if (z >= -16) return 0;
+  const totalCycle = ZONE_SPAN_METERS * ZONE_SEQUENCE.length; // 1584m
+  const d = -z;
+  const w = ((d % totalCycle) + totalCycle) % totalCycle;
+
+  const hillEnv =
+    THREE.MathUtils.smoothstep(w, 16, 85) *
+    (1 - THREE.MathUtils.smoothstep(w, 960, 1034));
+  const hills =
+    (Math.sin(w * 0.022) * 1.65 + Math.sin(w * 0.0095 + 1.1) * 1.15) * hillEnv;
+
+  const climb = THREE.MathUtils.smoothstep(w, 1048, 1264);
+  const descend = 1 - THREE.MathUtils.smoothstep(w, 1474, 1562);
+  const bridge = climb * descend * 10.5;
+
+  return hills + bridge;
 }
 
 export function terrainSlopeAt(z: number): number {
@@ -65,6 +80,9 @@ export function populateZoneScenery(
       break;
     case 'sablettes':
       buildSablettesScenery(container, segIndex);
+      break;
+    case 'montee':
+      buildMonteeScenery(container, segIndex);
       break;
     case 'kharouba':
       buildKharoubaScenery(container, segIndex);
