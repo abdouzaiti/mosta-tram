@@ -6,6 +6,7 @@ import {
   createCoastalStreetlight,
   createMostaBuilding,
 } from './BuildingGenerator';
+import { createEverestAcademyBuilding } from './EverestAcademyLandmark';
 
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.7 });
 const wireMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
@@ -43,6 +44,8 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
   const stepZ = SEGMENT_LENGTH / 3;
   const signs = ['Café Mosta', 'Salon Moderne', 'Superette', 'Pharmacie Centrale'];
 
+  const hasEverestRight = ((segIndex % 3) + 3) % 3 === 1;
+
   for (let i = 0; i < 3; i++) {
     const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
     const seed = Math.abs(segIndex * 5 + i * 11);
@@ -61,17 +64,26 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
     bL.position.set(-11.4, 0, zPos);
     container.add(bL);
 
-    const bR = createMostaBuilding({
-      width: 11.8,
-      depth: 8.0,
-      height: 13.5 + ((seed + 1) % 3) * 1.6,
-      style: rightFrench ? 'french' : 'modern',
-      wallColor: rightFrench ? (seed % 2 === 0 ? 'cream' : 'butter') : 'white',
-      signLabel: i === 0 ? signs[(seed + 1) % signs.length] : undefined,
-    });
-    bR.rotation.y = -Math.PI / 2;
-    bR.position.set(11.4, 0, zPos);
-    container.add(bR);
+    if (!(hasEverestRight && i === 1)) {
+      const bR = createMostaBuilding({
+        width: 11.8,
+        depth: 8.0,
+        height: 13.5 + ((seed + 1) % 3) * 1.6,
+        style: rightFrench ? 'french' : 'modern',
+        wallColor: rightFrench ? (seed % 2 === 0 ? 'cream' : 'butter') : 'white',
+        signLabel: i === 0 ? signs[(seed + 1) % signs.length] : undefined,
+      });
+      bR.rotation.y = -Math.PI / 2;
+      bR.position.set(11.4, 0, zPos);
+      container.add(bR);
+    }
+  }
+
+  if (hasEverestRight) {
+    const everest = createEverestAcademyBuilding();
+    everest.rotation.y = -Math.PI / 2;
+    everest.position.set(12.6, 0, 0);
+    container.add(everest);
   }
 
   container.add(getCatenarySystem());
@@ -81,15 +93,23 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
   treeZPositions.forEach((tz) => {
     const treeL = createBoulevardTree();
     treeL.position.set(-6.3, 0, tz);
-    const treeR = createBoulevardTree();
-    treeR.position.set(6.3, 0, tz);
-    treeR.rotation.y = Math.PI;
-    container.add(treeL, treeR);
+    container.add(treeL);
+
+    if (!(hasEverestRight && Math.abs(tz) < 5)) {
+      const treeR = createBoulevardTree();
+      treeR.position.set(6.3, 0, tz);
+      treeR.rotation.y = Math.PI;
+      container.add(treeR);
+    }
   });
 
   const lampL = createCoastalStreetlight(false);
   lampL.position.set(-5.05, 0, 0);
-  const lampR = createCoastalStreetlight(true);
-  lampR.position.set(5.05, 0, 0);
-  container.add(lampL, lampR);
+  container.add(lampL);
+
+  if (!hasEverestRight) {
+    const lampR = createCoastalStreetlight(true);
+    lampR.position.set(5.05, 0, 0);
+    container.add(lampR);
+  }
 }

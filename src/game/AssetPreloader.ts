@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { preloadAbdouModel } from '../world/AbdouModel';
+import { preloadEverestAssets } from '../world/EverestAcademyLandmark';
+import { preloadMotoModel } from '../world/MotoModel';
 import { preloadTramModel } from '../world/TramModel';
 import { preloadCoinAssets } from './CoinManager';
 
@@ -11,9 +13,9 @@ export function areGameAssetsReady(): boolean {
 }
 
 /**
- * Downloads and prepares all GLB models (Abdou + Mostaganem Blue Tram) and
- * core textures (Mosta Run Club shirt logo + Mosta Coin) before mounting the 3D scene
- * so frame 0 renders the real GLB characters immediately with zero procedural pop-in.
+ * Downloads and prepares all GLB models (Abdou + Blue Tram + Moto) and
+ * core textures (Mosta Run Club shirt logo + Mosta Coin + Everest Academy logo)
+ * before mounting the 3D scene so frame 0 renders with zero pop-in.
  */
 export function preloadAllGameAssets(): Promise<void> {
   if (assetsReady) return Promise.resolve();
@@ -24,7 +26,9 @@ export function preloadAllGameAssets(): Promise<void> {
   preloadPromise = Promise.all([
     preloadAbdouModel(),
     preloadTramModel(),
+    preloadMotoModel(),
     preloadCoinAssets(),
+    preloadEverestAssets(),
   ]).then(() => {
     assetsReady = true;
   });

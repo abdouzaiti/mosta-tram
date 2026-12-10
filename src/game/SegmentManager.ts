@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH, ZoneId } from './GameState';
 import { getZoneAtDistance, populateZoneScenery, terrainHeightAt } from '../world/MostaWorld';
 import { disposeBuildingGeneratorCache } from '../world/BuildingGenerator';
+import { disposeEverestLandmarkCache } from '../world/EverestAcademyLandmark';
 import { disposeKharoubaPortailleCache } from '../world/KharoubaPortaille';
 import { disposeMonteeCache } from '../world/Montee';
 import { disposeSalamandreLandmarkCache } from '../world/SalamandreLandmark';
@@ -230,6 +231,7 @@ export class SegmentManager {
     disposeBuildingGeneratorCache();
     disposeMonteeCache();
     disposeKharoubaPortailleCache();
+    disposeEverestLandmarkCache();
     disposeSalamandreLandmarkCache();
   }
 }

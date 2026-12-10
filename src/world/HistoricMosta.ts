@@ -5,6 +5,7 @@ import {
   createBoulevardTree,
   createMostaBuilding,
 } from './BuildingGenerator';
+import { createEverestAcademyBuilding } from './EverestAcademyLandmark';
 import { textureLibrary } from './ProceduralTextures';
 
 const fortStoneMat = new THREE.MeshStandardMaterial({ color: 0xdecbb0, roughness: 0.9 });
@@ -164,8 +165,9 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
       container.add(bL);
     }
 
-    // Right building (unless City Hall landmark sits here)
-    if (!(segIndex % 4 === 2 && i === 1)) {
+    // Right building (unless City Hall landmark or Everest Academy sits here)
+    const hasEverestRight = ((segIndex % 6) + 6) % 6 === 1;
+    if (!(segIndex % 4 === 2 && i === 1) && !(hasEverestRight && i === 1)) {
       const hR = 13.8 + ((seed + 2) % 3) * 1.5;
       const bR = createMostaBuilding({
         width: 11.8,
@@ -192,16 +194,27 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
     hall.position.set(14.0, 0, 0);
     container.add(hall);
   }
+  const hasEverestRight = ((segIndex % 6) + 6) % 6 === 1;
+  if (hasEverestRight) {
+    const everest = createEverestAcademyBuilding();
+    everest.rotation.y = -Math.PI / 2;
+    everest.position.set(12.5, 0, 0);
+    container.add(everest);
+  }
 
   // Continuous Mostaganem avenue colonnade of box-trimmed Ficus trees
   const treeZPositions = [-18.3, -11.0, -3.7, 3.7, 11.0, 18.3];
   treeZPositions.forEach((tz) => {
     const treeL = createBoulevardTree();
     treeL.position.set(-5.85, 0, tz);
-    const treeR = createBoulevardTree();
-    treeR.position.set(5.85, 0, tz);
-    treeR.rotation.y = Math.PI;
-    container.add(treeL, treeR);
+    container.add(treeL);
+
+    if (!(hasEverestRight && Math.abs(tz) < 5)) {
+      const treeR = createBoulevardTree();
+      treeR.position.set(5.85, 0, tz);
+      treeR.rotation.y = Math.PI;
+      container.add(treeR);
+    }
   });
 
   // Festive Mostaganem street banners suspended overhead
