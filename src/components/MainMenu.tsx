@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import {
   Play,
+  RotateCcw,
   Settings,
   ShoppingBag,
   Trophy,
@@ -86,7 +87,18 @@ export function MainMenu() {
         </div>
       </header>
 
-      {/* Center stays unobstructed to showcase 3D Runner + Mostaganem Blue Tram */}
+      {/* Center 360 Camera View Hint */}
+      <div className="w-full flex justify-center pb-1 pointer-events-none">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3, duration: 0.4 }}
+          className="flex items-center gap-2 bg-[#0b1929]/75 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-full text-slate-200 text-xs font-medium shadow-lg"
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+          <span>Faites glisser pour tourner la vue 360°</span>
+        </motion.div>
+      </div>
 
       {/* Bottom Dock: Title + Runner Info + Primary Actions */}
       <div className="w-full max-w-xl mx-auto flex flex-col gap-2 sm:gap-3 pointer-events-auto">

@@ -408,6 +408,20 @@ export class GameEngine {
     }
   }
 
+  public rotateMenuCamera(deltaX: number, deltaY: number) {
+    const yawSensitivity = 0.0062;
+    const pitchSensitivity = 0.0048;
+    this.cameraCtrl.addMenuOrbit(deltaX * yawSensitivity, deltaY * pitchSensitivity);
+  }
+
+  public setMenuCameraDragging(isDragging: boolean) {
+    this.cameraCtrl.setMenuDragging(isDragging);
+  }
+
+  public zoomMenuCamera(deltaDistance: number) {
+    this.cameraCtrl.addMenuZoom(deltaDistance);
+  }
+
   public tryActivateHoverboard() {
     if (this.player.hasHoverboard) return;
     const store = useGameStore.getState();

@@ -12,9 +12,54 @@ export class CameraController {
   private shakeTimer = 0;
   private shakeIntensity = 0;
 
+  // Interactive 360 Orbit controls for Main Menu
+  private targetMenuYaw = 0.38;
+  private currentMenuYaw = 0.38;
+  private targetMenuPitch = 0.24;
+  private currentMenuPitch = 0.24;
+  private targetMenuDist = 5.6;
+  private currentMenuDist = 5.6;
+  private idleResumeTimer = 0;
+  private isUserControlling = false;
+
   public triggerShake(intensity = 0.4, duration = 0.32) {
     this.shakeIntensity = intensity;
     this.shakeTimer = duration;
+  }
+
+  public addMenuOrbit(deltaYaw: number, deltaPitch: number) {
+    this.targetMenuYaw += deltaYaw;
+    this.targetMenuPitch = THREE.MathUtils.clamp(
+      this.targetMenuPitch - deltaPitch,
+      0.05,
+      0.82
+    );
+    this.idleResumeTimer = 3.5;
+    this.isUserControlling = true;
+  }
+
+  public setMenuDragging(isDragging: boolean) {
+    this.isUserControlling = isDragging;
+    if (isDragging) {
+      this.idleResumeTimer = 3.5;
+    }
+  }
+
+  public addMenuZoom(deltaDist: number) {
+    this.targetMenuDist = THREE.MathUtils.clamp(
+      this.targetMenuDist + deltaDist,
+      3.2,
+      9.6
+    );
+    this.idleResumeTimer = 3.5;
+  }
+
+  public resetMenuOrbit() {
+    this.targetMenuYaw = 0.38;
+    this.targetMenuPitch = 0.24;
+    this.targetMenuDist = 5.6;
+    this.idleResumeTimer = 0;
+    this.isUserControlling = false;
   }
 
   private getPortraitFactor(aspect: number): number {
@@ -65,24 +110,64 @@ export class CameraController {
     const portrait = this.getPortraitFactor(camera.aspect);
 
     if (phase === 'menu') {
-      // Hero three-quarter view framed above the bottom menu dock on both desktop & portrait phones
-      const orbitX = Math.sin(elapsed * 0.28) * (1.1 - portrait * 0.45);
+      if (this.idleResumeTimer > 0) {
+        this.idleResumeTimer -= dt;
+      } else if (!this.isUserControlling) {
+        // Slow soothing drift so world stays dynamic and alive
+        this.targetMenuYaw += dt * 0.09;
+      }
+
+      // Smooth damping
+      const dampSpeed = this.isUserControlling ? 18 : 6;
+      this.currentMenuYaw = THREE.MathUtils.damp(
+        this.currentMenuYaw,
+        this.targetMenuYaw,
+        dampSpeed,
+        dt
+      );
+      this.currentMenuPitch = THREE.MathUtils.damp(
+        this.currentMenuPitch,
+        this.targetMenuPitch,
+        dampSpeed,
+        dt
+      );
+      const desiredDist = this.targetMenuDist + portrait * 1.5;
+      this.currentMenuDist = THREE.MathUtils.damp(
+        this.currentMenuDist,
+        desiredDist,
+        6,
+        dt
+      );
+
+      const focusX = playerX;
+      const focusY = groundY + 1.25;
+      const focusZ = playerZ;
+
+      const cosP = Math.cos(this.currentMenuPitch);
+      const sinP = Math.sin(this.currentMenuPitch);
+      const sinY = Math.sin(this.currentMenuYaw);
+      const cosY = Math.cos(this.currentMenuYaw);
+
       _targetPos.set(
-        2.3 - portrait * 0.6 + orbitX,
-        groundY + 2.3 + portrait * 0.35,
-        playerZ + 5.2 + portrait * 1.45
+        focusX + sinY * cosP * this.currentMenuDist,
+        focusY + sinP * this.currentMenuDist + (portrait * 0.25),
+        focusZ + cosY * cosP * this.currentMenuDist
       );
+
+      // Framed right on Abdou, slightly shifted for mobile dock
       _lookAt.set(
-        -0.2 + portrait * 0.2,
-        groundY + 1.45 - portrait * 0.35,
-        playerZ - 8.5
+        focusX,
+        focusY - (portrait > 0.4 ? 0.12 : 0.04),
+        focusZ
       );
-      const menuFov = 54 + portrait * 7;
+
+      const menuFov = 52 + portrait * 8;
       if (Math.abs(camera.fov - menuFov) > 0.05) {
         camera.fov = THREE.MathUtils.damp(camera.fov, menuFov, 6, dt);
         camera.updateProjectionMatrix();
       }
-      camera.position.lerp(_targetPos, Math.min(1, dt * 5));
+
+      camera.position.lerp(_targetPos, Math.min(1, dt * 14));
       camera.lookAt(_lookAt);
       return;
     }

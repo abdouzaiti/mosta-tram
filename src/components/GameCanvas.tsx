@@ -70,6 +70,96 @@ export function GameCanvas({ onEngineReady }: GameCanvasProps) {
     audioManager.syncVolumes();
   }, [musicVolume, sfxVolume, muted]);
 
+  // Interactive 360 Menu Camera Orbit & Zoom
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el) return;
+
+    let isPointerDown = false;
+    let lastX = 0;
+    let lastY = 0;
+    let initialPinchDist = 0;
+
+    const getPinchDistance = (touches: TouchList) => {
+      if (touches.length < 2) return 0;
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const state = useGameStore.getState();
+      if (state.phase !== 'menu' || state.activeModal !== 'none') return;
+      isPointerDown = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      engineRef.current?.setMenuCameraDragging(true);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isPointerDown) return;
+      const state = useGameStore.getState();
+      if (state.phase !== 'menu') return;
+
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      engineRef.current?.rotateMenuCamera(-dx, dy);
+    };
+
+    const onPointerUp = () => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      engineRef.current?.setMenuCameraDragging(false);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      const state = useGameStore.getState();
+      if (state.phase !== 'menu' || state.activeModal !== 'none') return;
+      e.preventDefault();
+      engineRef.current?.zoomMenuCamera(e.deltaY * 0.005);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      const state = useGameStore.getState();
+      if (state.phase !== 'menu') return;
+      if (e.touches.length === 2) {
+        initialPinchDist = getPinchDistance(e.touches);
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const state = useGameStore.getState();
+      if (state.phase !== 'menu') return;
+      if (e.touches.length === 2 && initialPinchDist > 0) {
+        const currentDist = getPinchDistance(e.touches);
+        const diff = initialPinchDist - currentDist;
+        initialPinchDist = currentDist;
+        engineRef.current?.zoomMenuCamera(diff * 0.02);
+      }
+    };
+
+    el.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: true });
+
+    return () => {
+      el.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+    };
+  }, []);
+
   const handleAction = useCallback((action: GameInputAction) => {
     engineRef.current?.handleInput(action);
   }, []);
