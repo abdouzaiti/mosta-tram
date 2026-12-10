@@ -23,17 +23,15 @@ export default function App() {
         }}
       />
 
-      <AnimatePresence mode="wait">
-        {phase === 'menu' && <MainMenu key="menu" />}
-        {phase === 'playing' && (
-          <GameHUD
-            key="hud"
-            onActivateHoverboard={() => engineRef.current?.tryActivateHoverboard()}
-          />
-        )}
-        {phase === 'paused' && <PauseMenu key="pause" />}
-        {phase === 'gameover' && <GameOver key="gameover" />}
-      </AnimatePresence>
+      {phase === 'menu' && <MainMenu key="menu" />}
+      {phase === 'playing' && (
+        <GameHUD
+          key="hud"
+          onActivateHoverboard={() => engineRef.current?.tryActivateHoverboard()}
+        />
+      )}
+      {phase === 'paused' && <PauseMenu key="pause" />}
+      {phase === 'gameover' && <GameOver key="gameover" />}
 
       <AnimatePresence>
         {activeModal === 'shop' && <ShopModal key="shop" />}

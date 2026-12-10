@@ -19,54 +19,103 @@ const COLORS: Record<PowerUpType, number> = {
   hoverboard: 0x8b5cf6,
 };
 
+interface SharedPowerUpAssets {
+  haloGeo: THREE.TorusGeometry;
+  geos: Record<PowerUpType, THREE.BufferGeometry>;
+  coreMats: Record<PowerUpType, THREE.MeshStandardMaterial>;
+  ringMats: Record<PowerUpType, THREE.MeshStandardMaterial>;
+}
+
+let sharedAssets: SharedPowerUpAssets | null = null;
+
+function getSharedPowerUpAssets(): SharedPowerUpAssets {
+  if (sharedAssets) return sharedAssets;
+
+  const geos: Record<PowerUpType, THREE.BufferGeometry> = {
+    magnet: new THREE.TorusGeometry(0.42, 0.12, 8, 16, Math.PI),
+    shield: new THREE.OctahedronGeometry(0.48, 0),
+    boost: new THREE.ConeGeometry(0.36, 0.9, 6),
+    multiplier: new THREE.DodecahedronGeometry(0.45, 0),
+    hoverboard: new THREE.BoxGeometry(0.4, 0.1, 0.95),
+  };
+
+  const coreMats = {} as Record<PowerUpType, THREE.MeshStandardMaterial>;
+  const ringMats = {} as Record<PowerUpType, THREE.MeshStandardMaterial>;
+  (Object.keys(COLORS) as PowerUpType[]).forEach((t) => {
+    const color = COLORS[t];
+    coreMats[t] = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.85,
+      roughness: 0.2,
+      metalness: 0.4,
+    });
+    ringMats[t] = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: color,
+      emissiveIntensity: 0.5,
+      roughness: 0.2,
+    });
+  });
+
+  sharedAssets = {
+    haloGeo: new THREE.TorusGeometry(0.68, 0.04, 6, 20),
+    geos,
+    coreMats,
+    ringMats,
+  };
+  return sharedAssets;
+}
+
 function createPowerUpMesh(type: PowerUpType): THREE.Group {
+  const assets = getSharedPowerUpAssets();
   const g = new THREE.Group();
-  const color = COLORS[type];
-  const coreMat = new THREE.MeshStandardMaterial({
-    color,
-    emissive: color,
-    emissiveIntensity: 0.85,
-    roughness: 0.2,
-    metalness: 0.4,
-  });
-  const ringMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    emissive: color,
-    emissiveIntensity: 0.5,
-    roughness: 0.2,
-  });
-
-  if (type === 'magnet') {
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 8, 16, Math.PI), coreMat);
-    g.add(arc);
-  } else if (type === 'shield') {
-    const shield = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), coreMat);
-    g.add(shield);
-  } else if (type === 'boost') {
-    const bolt = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.9, 6), coreMat);
-    g.add(bolt);
-  } else if (type === 'multiplier') {
-    const star = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), coreMat);
-    g.add(star);
-  } else {
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.95), coreMat);
-    deck.rotation.z = 0.25;
-    g.add(deck);
+  const core = new THREE.Mesh(assets.geos[type], assets.coreMats[type]);
+  if (type === 'hoverboard') {
+    core.rotation.z = 0.25;
   }
-
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.04, 6, 20), ringMat);
-  g.add(halo);
+  const halo = new THREE.Mesh(assets.haloGeo, assets.ringMats[type]);
+  g.add(core, halo);
   return g;
 }
 
 export class PowerUpManager {
   public readonly container = new THREE.Group();
   private pickups: ActivePowerUpPickup[] = [];
+  private pools = new Map<PowerUpType, THREE.Group[]>();
   private nextSpawnZ = -110;
+
+  constructor() {
+    // Pre-warm 1 mesh per power-up type so first spawn has zero shader hitch
+    (Object.keys(COLORS) as PowerUpType[]).forEach((type) => {
+      this.pools.set(type, [createPowerUpMesh(type)]);
+    });
+  }
+
+  private acquireMesh(type: PowerUpType): THREE.Group {
+    const pool = this.pools.get(type);
+    if (pool && pool.length > 0) {
+      const m = pool.pop()!;
+      m.visible = true;
+      m.rotation.set(0, 0, 0);
+      return m;
+    }
+    return createPowerUpMesh(type);
+  }
+
+  private releaseMesh(type: PowerUpType, mesh: THREE.Group) {
+    this.container.remove(mesh);
+    let pool = this.pools.get(type);
+    if (!pool) {
+      pool = [];
+      this.pools.set(type, pool);
+    }
+    pool.push(mesh);
+  }
 
   public reset() {
     for (const p of this.pickups) {
-      this.container.remove(p.mesh);
+      this.releaseMesh(p.type, p.mesh);
     }
     this.pickups = [];
     this.nextSpawnZ = -95;
@@ -82,7 +131,7 @@ export class PowerUpManager {
     const types: PowerUpType[] = ['magnet', 'shield', 'boost', 'multiplier', 'hoverboard'];
     const type = types[Math.floor(Math.random() * types.length)];
 
-    const mesh = createPowerUpMesh(type);
+    const mesh = this.acquireMesh(type);
     const z = rowZ - 12;
     mesh.position.set(LANE_POSITIONS[lane], terrainHeightAt(z) + 1.25, z);
     this.container.add(mesh);
@@ -104,7 +153,7 @@ export class PowerUpManager {
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const p = this.pickups[i];
       if (!p.active || p.z > playerZ + 12) {
-        this.container.remove(p.mesh);
+        this.releaseMesh(p.type, p.mesh);
         this.pickups.splice(i, 1);
         continue;
       }
@@ -118,10 +167,15 @@ export class PowerUpManager {
       const dz = playerZ - p.z;
       if (dx * dx + dy * dy + dz * dz < 1.35 * 1.35) {
         p.active = false;
-        this.container.remove(p.mesh);
+        this.releaseMesh(p.type, p.mesh);
         this.pickups.splice(i, 1);
         onCollect(p.type);
       }
     }
+  }
+
+  public dispose() {
+    this.reset();
+    this.pools.clear();
   }
 }

@@ -5,6 +5,8 @@ import { terrainHeightAt } from '../world/MostaWorld';
 const _targetPos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
 
+export const RUN_INTRO_DURATION = 3.0;
+
 export class CameraController {
   private shakeTimer = 0;
   private shakeIntensity = 0;
@@ -12,6 +14,38 @@ export class CameraController {
   public triggerShake(intensity = 0.4, duration = 0.32) {
     this.shakeIntensity = intensity;
     this.shakeTimer = duration;
+  }
+
+  private getPortraitFactor(aspect: number): number {
+    return THREE.MathUtils.clamp((1.0 - aspect) / 0.55, 0, 1);
+  }
+
+  /**
+   * Immediately snaps the camera to the close-up hero framing on Abdou
+   * for frame 0 of a new run so there is no awkward sweep from the menu camera.
+   */
+  public snapToIntro(
+    camera: THREE.PerspectiveCamera,
+    playerX: number,
+    playerY: number,
+    playerZ: number
+  ) {
+    const groundY = terrainHeightAt(playerZ);
+    const portrait = this.getPortraitFactor(camera.aspect);
+
+    const fov = 44 + portrait * 5;
+    if (Math.abs(camera.fov - fov) > 0.05) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+
+    camera.position.set(
+      playerX + 0.52 * (1 - portrait * 0.25),
+      groundY + Math.max(playerY * 0.75, 0) + 1.48,
+      playerZ + 2.85 + portrait * 0.65
+    );
+    _lookAt.set(playerX, groundY + Math.max(playerY * 0.75, 0) + 1.15, playerZ - 1.2);
+    camera.lookAt(_lookAt);
   }
 
   public update(
@@ -23,32 +57,85 @@ export class CameraController {
     hasBoost: boolean,
     speedRatio: number,
     dt: number,
-    elapsed: number
+    elapsed: number,
+    introElapsed = RUN_INTRO_DURATION
   ) {
     const groundY = terrainHeightAt(playerZ);
+    const portrait = this.getPortraitFactor(camera.aspect);
 
     if (phase === 'menu') {
-      // Hero three-quarter view showing runner in foreground + Mostaganem avenue & Blue Tram behind
-      const orbitX = Math.sin(elapsed * 0.28) * 1.1;
-      _targetPos.set(2.3 + orbitX, groundY + 2.3, playerZ + 5.2);
-      _lookAt.set(-0.2, groundY + 1.45, playerZ - 8.5);
-      camera.fov = THREE.MathUtils.damp(camera.fov, 54, 6, dt);
-      camera.updateProjectionMatrix();
+      // Hero three-quarter view framed above the bottom menu dock on both desktop & portrait phones
+      const orbitX = Math.sin(elapsed * 0.28) * (1.1 - portrait * 0.45);
+      _targetPos.set(
+        2.3 - portrait * 0.6 + orbitX,
+        groundY + 2.3 + portrait * 0.35,
+        playerZ + 5.2 + portrait * 1.45
+      );
+      _lookAt.set(
+        -0.2 + portrait * 0.2,
+        groundY + 1.45 - portrait * 0.35,
+        playerZ - 8.5
+      );
+      const menuFov = 54 + portrait * 7;
+      if (Math.abs(camera.fov - menuFov) > 0.05) {
+        camera.fov = THREE.MathUtils.damp(camera.fov, menuFov, 6, dt);
+        camera.updateProjectionMatrix();
+      }
       camera.position.lerp(_targetPos, Math.min(1, dt * 5));
       camera.lookAt(_lookAt);
       return;
     }
 
-    // Gameplay chase camera: follows lane smoothly with gentle speed-adaptive FOV
-    const targetFov = hasBoost ? 72 : 58 + speedRatio * 5;
-    if (Math.abs(camera.fov - targetFov) > 0.05) {
-      camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 7, dt);
-      camera.updateProjectionMatrix();
+    // Default gameplay chase camera targets (widened on portrait phones so all 3 lanes stay clear)
+    const defaultFov = (hasBoost ? 72 : 58 + speedRatio * 5) + portrait * 11;
+    const desiredX = playerX * (0.65 - portrait * 0.12);
+    const desiredY = groundY + Math.max(playerY * 0.6, 0) + 4.7 + portrait * 0.45;
+    const desiredZ = playerZ + (hasBoost ? 9.4 : 8.4) + portrait * 1.45;
+
+    const aheadY = terrainHeightAt(playerZ - 14);
+    const defaultLookX = playerX * 0.35;
+    const defaultLookY =
+      aheadY * 0.4 + groundY * 0.6 + 1.55 + playerY * 0.45 - portrait * 0.2;
+    const defaultLookZ = playerZ - 12;
+
+    if (phase === 'playing' && introElapsed < RUN_INTRO_DURATION) {
+      // 3-second slow-motion zoomed intro: hold tight on Abdou, then smoothly zoom out to default camera
+      const drift = THREE.MathUtils.clamp(introElapsed / 2.0, 0, 1);
+      const zoomOutT = THREE.MathUtils.smoothstep(introElapsed, 2.0, RUN_INTRO_DURATION);
+
+      const zoomPosX = playerX + (0.52 - 0.18 * drift) * (1 - portrait * 0.25);
+      const zoomPosY = groundY + Math.max(playerY * 0.75, 0) + 1.48 + 0.08 * drift;
+      const zoomPosZ = playerZ + 2.85 + portrait * 0.65 + 0.32 * drift;
+
+      const zoomLookX = playerX;
+      const zoomLookY = groundY + Math.max(playerY * 0.75, 0) + 1.15;
+      const zoomLookZ = playerZ - 1.2;
+      const zoomFov = 44 + portrait * 5;
+
+      const nextFov = THREE.MathUtils.lerp(zoomFov, defaultFov, zoomOutT);
+      if (Math.abs(camera.fov - nextFov) > 0.05) {
+        camera.fov = nextFov;
+        camera.updateProjectionMatrix();
+      }
+
+      camera.position.set(
+        THREE.MathUtils.lerp(zoomPosX, desiredX, zoomOutT),
+        THREE.MathUtils.lerp(zoomPosY, desiredY, zoomOutT),
+        THREE.MathUtils.lerp(zoomPosZ, desiredZ, zoomOutT)
+      );
+      _lookAt.set(
+        THREE.MathUtils.lerp(zoomLookX, defaultLookX, zoomOutT),
+        THREE.MathUtils.lerp(zoomLookY, defaultLookY, zoomOutT),
+        THREE.MathUtils.lerp(zoomLookZ, defaultLookZ, zoomOutT)
+      );
+      camera.lookAt(_lookAt);
+      return;
     }
 
-    const desiredX = playerX * 0.65;
-    const desiredY = groundY + Math.max(playerY * 0.6, 0) + 4.7;
-    const desiredZ = playerZ + (hasBoost ? 9.4 : 8.4);
+    if (Math.abs(camera.fov - defaultFov) > 0.05) {
+      camera.fov = THREE.MathUtils.damp(camera.fov, defaultFov, 7, dt);
+      camera.updateProjectionMatrix();
+    }
 
     camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredX, 9, dt);
     camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredY, 8, dt);
@@ -61,12 +148,7 @@ export class CameraController {
       camera.position.y += (Math.random() - 0.5) * this.shakeIntensity * decay;
     }
 
-    const aheadY = terrainHeightAt(playerZ - 14);
-    _lookAt.set(
-      playerX * 0.35,
-      aheadY * 0.4 + groundY * 0.6 + 1.55 + playerY * 0.45,
-      playerZ - 12
-    );
+    _lookAt.set(defaultLookX, defaultLookY, defaultLookZ);
     camera.lookAt(_lookAt);
   }
 }

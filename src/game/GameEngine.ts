@@ -4,10 +4,12 @@ import { useGameStore } from '../store/useGameStore';
 import { getZoneAtDistance, terrainHeightAt } from '../world/MostaWorld';
 import { setTextureMaxAnisotropy, textureLibrary } from '../world/ProceduralTextures';
 import { updateWaterTime } from '../world/Salamandre';
+import { onAbdouModelReady } from '../world/AbdouModel';
+import { onTramModelReady } from '../world/TramModel';
 import { SkyDome } from '../world/SkyDome';
 import { createBlueTram } from '../world/TramModel';
 import { audioManager } from './AudioManager';
-import { CameraController } from './CameraController';
+import { CameraController, RUN_INTRO_DURATION } from './CameraController';
 import { CoinManager } from './CoinManager';
 import { resolveCollisions } from './CollisionSystem';
 import {
@@ -77,9 +79,15 @@ export class GameEngine {
   private disposed = false;
   private lastTime = performance.now();
   private elapsed = 0;
+  private pausedRendered = false;
+  private needsRender = false;
+  private currentShadowSize = 2048;
+  private unsubAbdouReady: () => void;
+  private unsubTramReady: () => void;
 
   // Run telemetry
   private forwardSpeed = 16.5;
+  private introElapsed = RUN_INTRO_DURATION;
   private distanceMeters = 0;
   private score = 0;
   private runCoins = 0;
@@ -182,11 +190,27 @@ export class GameEngine {
 
     this.syncAppearance();
 
+    this.unsubAbdouReady = onAbdouModelReady(() => {
+      if (this.disposed) return;
+      this.needsRender = true;
+      if (!this.isSoftwareGl) {
+        this.renderer.compile(this.scene, this.camera);
+      }
+    });
+    this.unsubTramReady = onTramModelReady(() => {
+      if (this.disposed) return;
+      this.needsRender = true;
+      if (!this.isSoftwareGl) {
+        this.renderer.compile(this.scene, this.camera);
+      }
+    });
+
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
     }
 
     window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.handleResize());
       this.resizeObserver.observe(container);
@@ -200,6 +224,18 @@ export class GameEngine {
     e.preventDefault();
   };
 
+  private handleVisibilityChange = () => {
+    if (document.hidden) {
+      const state = useGameStore.getState();
+      if (state.phase === 'playing') {
+        state.pauseRun();
+      }
+    } else {
+      this.lastTime = performance.now();
+      this.needsRender = true;
+    }
+  };
+
   private handleResize = () => {
     if (this.disposed) return;
     const width = this.container.clientWidth || window.innerWidth;
@@ -207,13 +243,33 @@ export class GameEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    this.needsRender = true;
   };
 
+  public requestRender() {
+    this.needsRender = true;
+  }
+
   public applyQuality(quality: GraphicsQuality) {
+    this.needsRender = true;
+    this.rimLight.visible = quality !== 'low';
+
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
       return;
     }
+
+    const targetShadow = quality === 'low' ? 1024 : quality === 'medium' ? 1536 : 2048;
+    if (targetShadow !== this.currentShadowSize) {
+      this.currentShadowSize = targetShadow;
+      this.sunLight.shadow.mapSize.set(targetShadow, targetShadow);
+      if (this.sunLight.shadow.map) {
+        this.sunLight.shadow.map.dispose();
+        this.sunLight.shadow.map = null;
+      }
+      this.sunLight.shadow.needsUpdate = true;
+    }
+
     const maxDpr = quality === 'low' ? 1.25 : quality === 'medium' ? 1.75 : 2;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const width = this.container.clientWidth || window.innerWidth;
@@ -225,6 +281,7 @@ export class GameEngine {
   public syncAppearance() {
     const { selectedCharacter, selectedBoard } = useGameStore.getState();
     this.player.setAppearance(selectedCharacter, selectedBoard);
+    this.needsRender = true;
   }
 
   public startNewRun() {
@@ -236,13 +293,27 @@ export class GameEngine {
     this.powerUpMgr.reset();
 
     this.forwardSpeed = 16.5;
+    this.introElapsed = 0;
     this.distanceMeters = 0;
     this.score = 0;
     this.runCoins = 0;
     this.coinStreak = 0;
+    this.coinStreakTimer = 0;
     this.invulnTimer = 0;
+    this.hudSyncTimer = 0;
+    this.pausedRendered = false;
+    this.needsRender = true;
+    this.lastTime = performance.now();
     this.powerUpTimers.clear();
     this.menuTram.visible = false;
+
+    // Snap camera immediately to close-up hero framing on Abdou
+    this.cameraCtrl.snapToIntro(
+      this.camera,
+      this.player.posX,
+      this.player.posY,
+      this.player.posZ
+    );
 
     // Spawn starter welcoming coin line right ahead of player
     this.coinMgr.spawnTrailForRow(-18, new Map());
@@ -255,6 +326,8 @@ export class GameEngine {
     this.coinMgr.reset();
     this.powerUpMgr.reset();
     this.powerUpTimers.clear();
+    this.pausedRendered = false;
+    this.needsRender = true;
     this.menuTram.visible = true;
     this.menuTram.position.set(LANE_POSITIONS[0], terrainHeightAt(-14), -14);
   }
@@ -262,11 +335,16 @@ export class GameEngine {
   public handleInput(action: GameInputAction) {
     const state = useGameStore.getState();
     if (action === 'pause') {
-      if (state.phase === 'playing') state.pauseRun();
-      else if (state.phase === 'paused') state.resumeRun();
+      if (state.activeModal !== 'none') {
+        state.setActiveModal('none');
+      } else if (state.phase === 'playing') {
+        state.pauseRun();
+      } else if (state.phase === 'paused') {
+        state.resumeRun();
+      }
       return;
     }
-    if (state.phase !== 'playing') return;
+    if (state.phase !== 'playing' || state.activeModal !== 'none') return;
 
     audioManager.unlock();
     switch (action) {
@@ -319,11 +397,17 @@ export class GameEngine {
       this.lastTime = now;
       const dt = Math.min(rawDt, 0.05);
 
-      this.step(dt);
-      this.renderer.render(this.scene, this.camera);
+      const shouldRender = this.step(dt);
+      if (shouldRender) {
+        this.renderer.render(this.scene, this.camera);
+      }
 
       if (this.isSoftwareGl) {
-        this.afterDraw(tick);
+        if (shouldRender) {
+          this.afterDraw(tick);
+        } else {
+          this.frameId = window.setTimeout(tick, 100);
+        }
       } else {
         this.frameId = requestAnimationFrame(tick);
       }
@@ -357,14 +441,21 @@ export class GameEngine {
     this.frameId = window.setTimeout(poll, 5);
   }
 
-  private step(dt: number) {
+  private step(dt: number): boolean {
     const store = useGameStore.getState();
     const phase = store.phase;
 
     if (phase === 'paused') {
-      return;
+      if (!this.pausedRendered || this.needsRender) {
+        this.pausedRendered = true;
+        this.needsRender = false;
+        return true;
+      }
+      return false;
     }
 
+    this.pausedRendered = false;
+    this.needsRender = false;
     this.elapsed += dt;
     updateWaterTime(this.elapsed);
 
@@ -384,7 +475,7 @@ export class GameEngine {
         dt,
         this.elapsed
       );
-      return;
+      return true;
     }
 
     if (phase === 'gameover') {
@@ -399,7 +490,7 @@ export class GameEngine {
         dt,
         this.elapsed
       );
-      return;
+      return true;
     }
 
     // --- ACTIVE GAMEPLAY STEP ---
@@ -428,9 +519,18 @@ export class GameEngine {
       if (this.coinStreakTimer <= 0) this.coinStreak = 0;
     }
 
-    // Progressive speed curve (16.5 m/s -> 31 m/s)
+    // 3-second slow-motion launch that smoothly ramps up to normal speed at 3.0s
+    let introTimeScale = 1.0;
+    if (this.introElapsed < RUN_INTRO_DURATION) {
+      this.introElapsed = Math.min(RUN_INTRO_DURATION, this.introElapsed + dt);
+      const rampT = THREE.MathUtils.smoothstep(this.introElapsed, 2.0, RUN_INTRO_DURATION);
+      introTimeScale = THREE.MathUtils.lerp(0.38, 1.0, rampT);
+    }
+
+    // Progressive speed curve (16.5 m/s -> 31 m/s) scaled by slow-mo intro
     const baseSpeed = Math.min(31, 16.5 + this.distanceMeters * 0.0072);
-    this.forwardSpeed = hasBoost ? Math.max(36, baseSpeed * 1.45) : baseSpeed;
+    const targetSpeed = hasBoost ? Math.max(36, baseSpeed * 1.45) : baseSpeed;
+    this.forwardSpeed = targetSpeed * introTimeScale;
 
     // Advance player forward (-Z)
     const dz = this.forwardSpeed * dt;
@@ -438,18 +538,18 @@ export class GameEngine {
     this.distanceMeters += dz;
     this.score += dz * 1.6 * multiplier;
 
-    this.player.update(dt, this.forwardSpeed, this.elapsed);
-
     // Update world segments & obstacles
     this.segmentMgr.update(this.player.posZ);
-    this.obstacleMgr.update(dt, this.player.posZ, this.distanceMeters, (rowZ, rowMap) => {
+    this.obstacleMgr.update(dt * introTimeScale, this.player.posZ, this.distanceMeters, (rowZ, rowMap) => {
       this.coinMgr.spawnTrailForRow(rowZ, rowMap);
       this.powerUpMgr.trySpawnNearRow(rowZ, rowMap);
     });
 
+    this.player.update(dt, this.forwardSpeed, this.elapsed);
+
     // Update coins & power-ups
     this.coinMgr.update(
-      dt,
+      dt * introTimeScale,
       this.player.posX,
       this.player.posY,
       this.player.posZ,
@@ -464,7 +564,7 @@ export class GameEngine {
     );
 
     this.powerUpMgr.update(
-      dt,
+      dt * introTimeScale,
       this.elapsed,
       this.player.posX,
       this.player.posY,
@@ -474,10 +574,10 @@ export class GameEngine {
       }
     );
 
-    // Collision resolution & walkable tram roofs
+    // Collision resolution & same-frame walkable tram roof/ramp grounding
     const isInvincible = hasBoost || this.invulnTimer > 0;
     const collision = resolveCollisions(this.player, this.obstacleMgr.active, isInvincible);
-    this.player.groundOffsetOverride = collision.roofHeight;
+    this.player.syncToGround(collision.roofHeight);
 
     if (collision.hitObstacle) {
       if (hasHoverboard || hasShield) {
@@ -495,7 +595,7 @@ export class GameEngine {
         this.cameraCtrl.triggerShake(0.65, 0.45);
         audioManager.playCrash();
         store.finishRun(this.score, this.runCoins, this.distanceMeters);
-        return;
+        return true;
       }
     }
 
@@ -513,7 +613,8 @@ export class GameEngine {
       hasBoost,
       speedRatio,
       dt,
-      this.elapsed
+      this.elapsed,
+      this.introElapsed
     );
 
     // Throttled HUD telemetry update (~15Hz) so React doesn't churn every frame
@@ -534,6 +635,7 @@ export class GameEngine {
         activePowerUps: activeList,
       });
     }
+    return true;
   }
 
   private updateAtmosphere(distanceMeters: number) {
@@ -602,12 +704,19 @@ export class GameEngine {
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
     window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.resizeObserver?.disconnect();
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.unsubAbdouReady();
+    this.unsubTramReady();
 
     this.skyDome.dispose();
     this.segmentMgr.dispose();
+    this.obstacleMgr.dispose();
+    this.powerUpMgr.dispose();
+    this.player.dispose();
     this.coinMgr.dispose();
+    (this.scene.environment as THREE.Texture | null)?.dispose();
     textureLibrary.disposeAll();
     this.renderer.dispose();
 

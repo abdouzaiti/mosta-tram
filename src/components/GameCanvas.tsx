@@ -15,10 +15,14 @@ export function GameCanvas({ onEngineReady }: GameCanvasProps) {
   const engineRef = useRef<GameEngine | null>(null);
 
   const phase = useGameStore((s) => s.phase);
+  const activeModal = useGameStore((s) => s.activeModal);
   const runId = useGameStore((s) => s.runId);
   const selectedCharacter = useGameStore((s) => s.selectedCharacter);
   const selectedBoard = useGameStore((s) => s.selectedBoard);
-  const settings = useGameStore((s) => s.settings);
+  const quality = useGameStore((s) => s.settings.quality);
+  const musicVolume = useGameStore((s) => s.settings.musicVolume);
+  const sfxVolume = useGameStore((s) => s.settings.sfxVolume);
+  const muted = useGameStore((s) => s.settings.muted);
 
   useEffect(() => {
     const el = mountRef.current;
@@ -46,6 +50,8 @@ export function GameCanvas({ onEngineReady }: GameCanvasProps) {
   useEffect(() => {
     if (phase === 'menu' && engineRef.current) {
       engineRef.current.returnToMenu();
+    } else if (phase === 'paused' && engineRef.current) {
+      engineRef.current.requestRender();
     }
   }, [phase]);
 
@@ -54,19 +60,23 @@ export function GameCanvas({ onEngineReady }: GameCanvasProps) {
     engineRef.current?.syncAppearance();
   }, [selectedCharacter, selectedBoard]);
 
-  // Sync graphics quality & audio settings
+  // Sync graphics quality only when quality changes (never on volume slider drag)
   useEffect(() => {
-    engineRef.current?.applyQuality(settings.quality);
+    engineRef.current?.applyQuality(quality);
+  }, [quality]);
+
+  // Sync audio volumes & mute cleanly
+  useEffect(() => {
     audioManager.syncVolumes();
-  }, [settings]);
+  }, [musicVolume, sfxVolume, muted]);
 
   const handleAction = useCallback((action: GameInputAction) => {
     engineRef.current?.handleInput(action);
   }, []);
 
-  const inputEnabled = phase === 'playing' || phase === 'paused';
-  useKeyboardControls(handleAction, inputEnabled);
-  useSwipeControls(mountRef, handleAction, phase === 'playing');
+  const keyboardEnabled = phase === 'playing' || phase === 'paused' || activeModal !== 'none';
+  useKeyboardControls(handleAction, keyboardEnabled);
+  useSwipeControls(mountRef, handleAction, phase === 'playing' && activeModal === 'none');
 
   return (
     <div

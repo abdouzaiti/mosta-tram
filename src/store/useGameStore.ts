@@ -64,20 +64,76 @@ function loadProgress(): SavedProgress {
       : DEFAULT_SAVE.unlockedCharacters;
     const unlocked = Array.from(
       new Set(unlockedRaw.map((id) => (id === 'amine' ? 'abdou' : id)))
-    );
+    ).filter((id) => CHARACTERS.some((c) => c.id === id));
     if (!unlocked.includes('abdou')) unlocked.unshift('abdou');
+
     const selected =
       !parsed.selectedCharacter || parsed.selectedCharacter === 'amine'
         ? 'abdou'
-        : parsed.selectedCharacter;
+        : unlocked.includes(parsed.selectedCharacter)
+        ? parsed.selectedCharacter
+        : 'abdou';
 
+    const unlockedBoards = Array.isArray(parsed.unlockedBoards)
+      ? Array.from(
+          new Set(
+            (parsed.unlockedBoards as unknown[]).filter(
+              (id): id is string =>
+                typeof id === 'string' && HOVERBOARDS.some((b) => b.id === id)
+            )
+          )
+        )
+      : [...DEFAULT_SAVE.unlockedBoards];
+    if (!unlockedBoards.includes('citadis')) unlockedBoards.unshift('citadis');
+    const selectedBoard = unlockedBoards.includes(parsed.selectedBoard)
+      ? parsed.selectedBoard
+      : 'citadis';
+
+    const s = parsed.settings || {};
+    const quality: GraphicsQuality =
+      s.quality === 'low' || s.quality === 'medium' || s.quality === 'high'
+        ? s.quality
+        : DEFAULT_SAVE.settings.quality;
+
+    const clampLevel = (v: unknown) =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(1, Math.min(5, Math.floor(v))) : 1;
+
+    const p = parsed.powerUpLevels || {};
     return {
-      ...DEFAULT_SAVE,
-      ...parsed,
+      bestScore:
+        typeof parsed.bestScore === 'number' && Number.isFinite(parsed.bestScore)
+          ? Math.max(0, parsed.bestScore)
+          : DEFAULT_SAVE.bestScore,
+      totalCoins:
+        typeof parsed.totalCoins === 'number' && Number.isFinite(parsed.totalCoins)
+          ? Math.max(0, Math.floor(parsed.totalCoins))
+          : DEFAULT_SAVE.totalCoins,
       unlockedCharacters: unlocked,
       selectedCharacter: selected,
-      powerUpLevels: { ...DEFAULT_SAVE.powerUpLevels, ...(parsed.powerUpLevels || {}) },
-      settings: { ...DEFAULT_SAVE.settings, ...(parsed.settings || {}) },
+      unlockedBoards,
+      selectedBoard,
+      hoverboardCharges:
+        typeof parsed.hoverboardCharges === 'number' && Number.isFinite(parsed.hoverboardCharges)
+          ? Math.max(0, Math.floor(parsed.hoverboardCharges))
+          : DEFAULT_SAVE.hoverboardCharges,
+      powerUpLevels: {
+        magnet: clampLevel(p.magnet),
+        shield: clampLevel(p.shield),
+        boost: clampLevel(p.boost),
+        multiplier: clampLevel(p.multiplier),
+      },
+      settings: {
+        musicVolume:
+          typeof s.musicVolume === 'number' && Number.isFinite(s.musicVolume)
+            ? Math.max(0, Math.min(1, s.musicVolume))
+            : DEFAULT_SAVE.settings.musicVolume,
+        sfxVolume:
+          typeof s.sfxVolume === 'number' && Number.isFinite(s.sfxVolume)
+            ? Math.max(0, Math.min(1, s.sfxVolume))
+            : DEFAULT_SAVE.settings.sfxVolume,
+        muted: typeof s.muted === 'boolean' ? s.muted : DEFAULT_SAVE.settings.muted,
+        quality,
+      },
     };
   } catch {
     return DEFAULT_SAVE;

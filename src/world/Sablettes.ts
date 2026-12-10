@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SEGMENT_LENGTH } from '../game/GameState';
-import { createMostaBuilding, createPalmTree } from './BuildingGenerator';
+import { bakeAndMergeGroup, createMostaBuilding, createPalmTree } from './BuildingGenerator';
 import { textureLibrary } from './ProceduralTextures';
 import { createMediterraneanWaterMaterial } from './Salamandre';
 
@@ -11,7 +11,30 @@ const umbrellaRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughne
 const umbrellaBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.72 });
 const poleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.4 });
 
+let sandMatCached: THREE.MeshStandardMaterial | null = null;
+const umbrellaProtos = new Map<boolean, THREE.Group>();
+const beachGeo = new THREE.BoxGeometry(28, 0.5, SEGMENT_LENGTH);
+const duneGeo = new THREE.SphereGeometry(3.2, 10, 8);
+const scrubGeo = new THREE.IcosahedronGeometry(0.85, 1);
+const sunsetSeaGeo = new THREE.PlaneGeometry(165, SEGMENT_LENGTH + 2, 20, 12);
+
+function getSandMaterial(): THREE.MeshStandardMaterial {
+  if (sandMatCached) return sandMatCached;
+  const sandPbr = textureLibrary.getSandPBR();
+  sandMatCached = new THREE.MeshStandardMaterial({
+    map: sandPbr.map,
+    normalMap: sandPbr.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: sandPbr.roughnessMap,
+    roughness: 0.94,
+  });
+  return sandMatCached;
+}
+
 function createUmbrella(blue: boolean): THREE.Group {
+  const cached = umbrellaProtos.get(blue);
+  if (cached) return cached.clone(true);
+
   const umb = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 8), poleMat);
   pole.position.y = 1.2;
@@ -21,20 +44,16 @@ function createUmbrella(blue: boolean): THREE.Group {
   );
   canopy.position.y = 2.3;
   umb.add(pole, canopy);
-  return umb;
+
+  const baked = bakeAndMergeGroup(umb);
+  umbrellaProtos.set(blue, baked);
+  return baked.clone(true);
 }
 
 export function buildSablettesScenery(container: THREE.Group, segIndex: number) {
-  const sandPbr = textureLibrary.getSandPBR();
-  const sandMat = new THREE.MeshStandardMaterial({
-    map: sandPbr.map,
-    normalMap: sandPbr.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughnessMap: sandPbr.roughnessMap,
-    roughness: 0.94,
-  });
+  const sandMat = getSandMaterial();
 
-  const beach = new THREE.Mesh(new THREE.BoxGeometry(28, 0.5, SEGMENT_LENGTH), sandMat);
+  const beach = new THREE.Mesh(beachGeo, sandMat);
   beach.position.set(-18.7, -0.45, 0);
   beach.rotation.z = 0.04;
   beach.receiveShadow = true;
@@ -42,12 +61,12 @@ export function buildSablettesScenery(container: THREE.Group, segIndex: number) 
 
   for (let i = 0; i < 3; i++) {
     const dz = -14 + i * 14;
-    const dune = new THREE.Mesh(new THREE.SphereGeometry(3.2, 10, 8), sandMat);
+    const dune = new THREE.Mesh(duneGeo, sandMat);
     dune.scale.set(1.6, 0.35, 2.2);
     dune.position.set(-10.5 - (i % 2) * 3.5, -0.2, dz);
     container.add(dune);
 
-    const scrub = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 1), duneScrubMat);
+    const scrub = new THREE.Mesh(scrubGeo, duneScrubMat);
     scrub.position.set(-9.5, 0.1, dz + 3);
     container.add(scrub);
 
@@ -56,10 +75,7 @@ export function buildSablettesScenery(container: THREE.Group, segIndex: number) 
     container.add(umb);
   }
 
-  const sea = new THREE.Mesh(
-    new THREE.PlaneGeometry(165, SEGMENT_LENGTH + 2, 20, 12),
-    sunsetSeaMat
-  );
+  const sea = new THREE.Mesh(sunsetSeaGeo, sunsetSeaMat);
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(-115, -1.25, 0);
   container.add(sea);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SEGMENT_LENGTH } from '../game/GameState';
 import {
+  bakeAndMergeGroup,
   createCoastalStreetlight,
   createMostaBuilding,
   createPalmTree,
@@ -72,7 +73,45 @@ const boatWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness
 const boatBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 });
 const jettyRockMat = new THREE.MeshStandardMaterial({ color: 0x6b6358, roughness: 0.96 });
 
+let promenadeProto: THREE.Group | null = null;
+let boatProto: THREE.Group | null = null;
+const seaPlaneGeo = new THREE.PlaneGeometry(180, SEGMENT_LENGTH + 2, 24, 12);
+const foamGeo = new THREE.PlaneGeometry(2.4, SEGMENT_LENGTH);
+const pierGeo = new THREE.BoxGeometry(12, 0.45, 3.4);
+const rocksGeo = new THREE.DodecahedronGeometry(3.2, 1);
+
+function getPromenadeProto(): THREE.Group {
+  if (promenadeProto) return promenadeProto.clone(true);
+
+  const g = new THREE.Group();
+  const promenade = new THREE.Mesh(
+    new THREE.BoxGeometry(6.5, 0.3, SEGMENT_LENGTH),
+    seawallMat
+  );
+  promenade.position.set(-8.0, 0.1, 0);
+  promenade.receiveShadow = true;
+  g.add(promenade);
+
+  const topRail = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.1, SEGMENT_LENGTH),
+    railMat
+  );
+  topRail.position.set(-11.1, 1.15, 0);
+  g.add(topRail);
+
+  for (let z = -SEGMENT_LENGTH / 2 + 2; z <= SEGMENT_LENGTH / 2 - 2; z += 4.2) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.14), railMat);
+    post.position.set(-11.1, 0.68, z);
+    g.add(post);
+  }
+
+  promenadeProto = bakeAndMergeGroup(g);
+  return promenadeProto.clone(true);
+}
+
 function createFishingBoat(): THREE.Group {
+  if (boatProto) return boatProto.clone(true);
+
   const boat = new THREE.Group();
   const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 6.2), boatWhiteMat);
   hull.position.y = 0.2;
@@ -84,50 +123,27 @@ function createFishingBoat(): THREE.Group {
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.4, 6), dockWoodMat);
   mast.position.set(0, 2.1, 0.8);
   boat.add(hull, trim, cabin, mast);
-  return boat;
+
+  boatProto = bakeAndMergeGroup(boat);
+  return boatProto.clone(true);
 }
 
 export function buildSalamandreScenery(container: THREE.Group, segIndex: number) {
-  const promenade = new THREE.Mesh(
-    new THREE.BoxGeometry(6.5, 0.3, SEGMENT_LENGTH),
-    seawallMat
-  );
-  promenade.position.set(-8.0, 0.1, 0);
-  promenade.receiveShadow = true;
-  container.add(promenade);
-
-  const topRail = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.1, SEGMENT_LENGTH),
-    railMat
-  );
-  topRail.position.set(-11.1, 1.15, 0);
-  container.add(topRail);
-
-  for (let z = -SEGMENT_LENGTH / 2 + 2; z <= SEGMENT_LENGTH / 2 - 2; z += 4.2) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.14), railMat);
-    post.position.set(-11.1, 0.68, z);
-    container.add(post);
-  }
+  container.add(getPromenadeProto());
 
   // Subdivided ocean plane so vertex waves & specular sun glints animate smoothly
-  const seaPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, SEGMENT_LENGTH + 2, 24, 12),
-    seaMat
-  );
+  const seaPlane = new THREE.Mesh(seaPlaneGeo, seaMat);
   seaPlane.rotation.x = -Math.PI / 2;
   seaPlane.position.set(-101, -1.35, 0);
   container.add(seaPlane);
 
-  const foam = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.4, SEGMENT_LENGTH),
-    foamMat
-  );
+  const foam = new THREE.Mesh(foamGeo, foamMat);
   foam.rotation.x = -Math.PI / 2;
   foam.position.set(-12.3, -1.31, 0);
   container.add(foam);
 
   if (segIndex % 2 === 0) {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(12, 0.45, 3.4), dockWoodMat);
+    const pier = new THREE.Mesh(pierGeo, dockWoodMat);
     pier.position.set(-17.5, -0.6, 0);
     container.add(pier);
 
@@ -139,7 +155,7 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
     boat2.rotation.y = -0.15;
     container.add(boat1, boat2);
   } else {
-    const rocks = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2, 1), jettyRockMat);
+    const rocks = new THREE.Mesh(rocksGeo, jettyRockMat);
     rocks.scale.set(2.5, 0.6, 4.5);
     rocks.position.set(-34, -1.0, 0);
     container.add(rocks);

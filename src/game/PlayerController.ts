@@ -40,9 +40,15 @@ export class PlayerController {
   public isGrounded = true;
   public isSliding = false;
   private slideTimer = 0;
+  private jumpBufferTimer = 0;
+  private slideBufferTimer = 0;
   private stumbleTimer = 0;
   private runCycle = 0;
   private lastFootstepHalf = 0;
+
+  public get verticalVelocity(): number {
+    return this.velY;
+  }
 
   public groundOffsetOverride = 0; // >0 when surfing on a parked tram roof
   public hasShield = false;
@@ -123,7 +129,27 @@ export class PlayerController {
     }
   }
 
-  private clearGroup(g: THREE.Group) {
+  private clearGroup(g: THREE.Group, disposeResources = false) {
+    if (disposeResources) {
+      const disposedGeos = new Set<THREE.BufferGeometry>();
+      const disposedMats = new Set<THREE.Material>();
+      g.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh && !(obj as THREE.SkinnedMesh).isSkinnedMesh) {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+            disposedGeos.add(mesh.geometry);
+            mesh.geometry.dispose();
+          }
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of mats) {
+            if (m && !disposedMats.has(m)) {
+              disposedMats.add(m);
+              m.dispose();
+            }
+          }
+        }
+      });
+    }
     while (g.children.length > 0) {
       const child = g.children[0];
       g.remove(child);
@@ -131,7 +157,7 @@ export class PlayerController {
   }
 
   private buildCharacterMesh() {
-    this.clearGroup(this.bodyRig);
+    this.clearGroup(this.bodyRig, !this.abdouRig);
     this.clearGroup(this.torsoGroup);
     this.clearGroup(this.headGroup);
     this.clearGroup(this.armL);
@@ -314,7 +340,7 @@ export class PlayerController {
   }
 
   private buildHoverboardMesh() {
-    this.clearGroup(this.hoverboardGroup);
+    this.clearGroup(this.hoverboardGroup, true);
     const b = this.boardConfig;
 
     const deckMat = new THREE.MeshStandardMaterial({
@@ -355,7 +381,11 @@ export class PlayerController {
     this.isGrounded = true;
     this.isSliding = false;
     this.slideTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.slideBufferTimer = 0;
     this.stumbleTimer = 0;
+    this.runCycle = 0;
+    this.lastFootstepHalf = 0;
     this.groundOffsetOverride = 0;
     this.hasShield = false;
     this.hasMagnet = false;
@@ -398,27 +428,42 @@ export class PlayerController {
   }
 
   public jump(): boolean {
-    if (!this.isGrounded) return false;
+    if (!this.isGrounded) {
+      // Buffer jump for 150ms so late/early taps right before landing trigger immediately
+      this.jumpBufferTimer = 0.15;
+      return false;
+    }
+    this.executeJump();
+    return true;
+  }
+
+  private executeJump() {
     this.isGrounded = false;
     this.isSliding = false;
     this.slideTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.slideBufferTimer = 0;
     this.velY = 14.2;
     audioManager.playJump();
-    return true;
   }
 
   public slide(): boolean {
     if (!this.isGrounded) {
-      // Fast-fall slam into slide!
+      // Fast-fall slam into slide on landing
       this.velY = Math.min(this.velY, -24);
       this.isSliding = true;
       this.slideTimer = 0.65;
+      this.jumpBufferTimer = 0;
       audioManager.playSlide();
       return true;
     }
-    if (this.isSliding) return false;
+    if (this.isSliding) {
+      this.slideBufferTimer = 0.14;
+      return false;
+    }
     this.isSliding = true;
     this.slideTimer = 0.68;
+    this.slideBufferTimer = 0;
     audioManager.playSlide();
     return true;
   }
@@ -494,7 +539,7 @@ export class PlayerController {
     if (!this.isGrounded || this.posY > groundLevel) {
       this.velY -= 36.5 * dt;
       this.posY += this.velY * dt;
-      if (this.posY <= groundLevel) {
+      if (this.posY <= groundLevel && this.velY <= 0) {
         this.posY = groundLevel;
         this.velY = 0;
         this.isGrounded = true;
@@ -503,12 +548,28 @@ export class PlayerController {
       this.posY = groundLevel;
     }
 
-    // Slide timer
+    // Consume buffered jump immediately upon landing
+    if (this.jumpBufferTimer > 0) {
+      this.jumpBufferTimer -= dt;
+      if (this.isGrounded) {
+        this.executeJump();
+      }
+    }
+
+    // Slide timer & buffered re-slide
     if (this.isSliding) {
       this.slideTimer -= dt;
       if (this.slideTimer <= 0) {
         this.isSliding = false;
+        if (this.slideBufferTimer > 0 && this.isGrounded) {
+          this.isSliding = true;
+          this.slideTimer = 0.68;
+          this.slideBufferTimer = 0;
+          audioManager.playSlide();
+        }
       }
+    } else if (this.slideBufferTimer > 0) {
+      this.slideBufferTimer -= dt;
     }
 
     if (this.stumbleTimer > 0) {
@@ -623,9 +684,10 @@ export class PlayerController {
     const damp = THREE.MathUtils.damp;
 
     if (this.isSliding) {
-      // Yahabt: low athletic parkour slide under barriers
+      // Yahabt: low athletic parkour slide (elevated above hoverboard deck when riding board)
+      const boardLift = this.hasHoverboard ? 0.24 : 0;
       this.bodyRig.rotation.x = damp(this.bodyRig.rotation.x, 0, 18, dt);
-      this.bodyRig.position.y = damp(this.bodyRig.position.y, 0, 18, dt);
+      this.bodyRig.position.y = damp(this.bodyRig.position.y, boardLift, 18, dt);
 
       b.hips.position.y = damp(b.hips.position.y, 0.34, 20, dt);
       b.hips.rotation.x = damp(b.hips.rotation.x, 0.88, 18, dt); // lean back into low slide
@@ -755,6 +817,14 @@ export class PlayerController {
     }
   }
 
+  public syncToGround(roofHeight: number) {
+    this.groundOffsetOverride = roofHeight;
+    if (this.isGrounded && roofHeight > this.posY) {
+      this.posY = roofHeight;
+      this.syncTransform();
+    }
+  }
+
   private syncTransform() {
     const terrainY = terrainHeightAt(this.posZ);
     this.root.position.set(this.posX, terrainY + this.posY, this.posZ);
@@ -762,5 +832,16 @@ export class PlayerController {
     const shadowScale = THREE.MathUtils.clamp(1 - (this.posY - this.groundOffsetOverride) * 0.15, 0.45, 1);
     this.shadowMesh.scale.setScalar(shadowScale);
     this.shadowMesh.position.y = -(this.posY - this.groundOffsetOverride) + 0.03;
+  }
+
+  public dispose() {
+    this.clearGroup(this.bodyRig, !this.abdouRig);
+    this.clearGroup(this.hoverboardGroup, true);
+    this.shadowMesh.geometry.dispose();
+    (this.shadowMesh.material as THREE.Material).dispose();
+    this.shieldMesh.geometry.dispose();
+    (this.shieldMesh.material as THREE.Material).dispose();
+    this.magnetRing.geometry.dispose();
+    (this.magnetRing.material as THREE.Material).dispose();
   }
 }

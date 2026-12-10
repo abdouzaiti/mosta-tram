@@ -22,10 +22,10 @@ export function SettingsModal() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-30 bg-[#07111c]/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-30 bg-[#07111c]/85 flex items-center justify-center p-3 sm:p-4 safe-top safe-bottom"
     >
-      <div className="w-full max-w-md bg-[#0d1f33] border border-white/15 rounded-2xl p-6 shadow-2xl">
-        <div className="flex items-center justify-between mb-5">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#0d1f33] border border-white/15 rounded-2xl p-4 sm:p-6 shadow-2xl">
+        <div className="flex items-center justify-between mb-4 sm:mb-5">
           <h2 className="font-display text-2xl font-extrabold text-white">
             Settings
           </h2>
@@ -42,7 +42,7 @@ export function SettingsModal() {
           </button>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           {/* Audio Mute */}
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-slate-200">

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SEGMENT_LENGTH } from '../game/GameState';
 import {
+  bakeAndMergeGroup,
   createBoulevardTree,
   createMostaBuilding,
   createPalmTree,
@@ -9,15 +10,33 @@ import { textureLibrary } from './ProceduralTextures';
 
 const fortStoneMat = new THREE.MeshStandardMaterial({ color: 0xdecbb0, roughness: 0.9 });
 const whiteTowerMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
-const greenFlagMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7, side: THREE.DoubleSide });
-const bannerBlueMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.6, side: THREE.DoubleSide });
-const bannerGoldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6, side: THREE.DoubleSide });
+const greenFlagMat = new THREE.MeshStandardMaterial({
+  color: 0x15803d,
+  roughness: 0.7,
+  side: THREE.DoubleSide,
+});
+const bannerBlueMat = new THREE.MeshStandardMaterial({
+  color: 0x0ea5e9,
+  roughness: 0.6,
+  side: THREE.DoubleSide,
+});
+const bannerGoldMat = new THREE.MeshStandardMaterial({
+  color: 0xf59e0b,
+  roughness: 0.6,
+  side: THREE.DoubleSide,
+});
+
+let clockMat: THREE.MeshStandardMaterial | null = null;
+let cityHallProto: THREE.Group | null = null;
+let bordjFortProto: THREE.Group | null = null;
+const bannerGeo = new THREE.PlaneGeometry(11.6, 0.75);
 
 /**
  * Inspired stylized recreation of Mostaganem's iconic White City Hall Clock Tower
- * (from reference photo image_d3ad7e21.png)
  */
 function createCityHallLandmark(): THREE.Group {
+  if (cityHallProto) return cityHallProto.clone(true);
+
   const hall = new THREE.Group();
 
   // Wide grand stone steps
@@ -55,9 +74,13 @@ function createCityHallLandmark(): THREE.Group {
     hall.add(pin);
   });
 
-  // Clock faces
-  const clockTex = textureLibrary.getClockFaceTexture();
-  const clockMat = new THREE.MeshStandardMaterial({ map: clockTex, roughness: 0.3 });
+  // Clock face
+  if (!clockMat) {
+    clockMat = new THREE.MeshStandardMaterial({
+      map: textureLibrary.getClockFaceTexture(),
+      roughness: 0.3,
+    });
+  }
   const clockFace = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), clockMat);
   clockFace.position.set(-1.62, 17.5, 0);
   clockFace.rotation.y = -Math.PI / 2;
@@ -71,13 +94,16 @@ function createCityHallLandmark(): THREE.Group {
   flag.rotation.y = Math.PI / 2;
   hall.add(mast, flag);
 
-  return hall;
+  cityHallProto = bakeAndMergeGroup(hall);
+  return cityHallProto.clone(true);
 }
 
 /**
  * Inspired stylized Bordj Ettork (Turkish Fort) ramparts & Tobana ridge silhouette
  */
 function createBordjEttorkRidge(): THREE.Group {
+  if (bordjFortProto) return bordjFortProto.clone(true);
+
   const fort = new THREE.Group();
   const wall = new THREE.Mesh(new THREE.BoxGeometry(8, 7.5, 22), fortStoneMat);
   wall.position.y = 3.75;
@@ -104,7 +130,8 @@ function createBordjEttorkRidge(): THREE.Group {
   dome.position.set(-1.5, 16.0, 7);
   fort.add(minaret, dome);
 
-  return fort;
+  bordjFortProto = bakeAndMergeGroup(fort);
+  return bordjFortProto.clone(true);
 }
 
 export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
@@ -167,7 +194,7 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
     container.add(hall);
   }
 
-  // Whitewash-trunk boulevard trees (matching image_4f3a64c6.png)
+  // Whitewash-trunk boulevard trees
   [-13, 13].forEach((tz) => {
     const treeL = createBoulevardTree();
     treeL.position.set(-6.1, 0, tz);
@@ -183,10 +210,10 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
     container.add(palm);
   }
 
-  // Festive Mostaganem street banners suspended overhead (from reference photo!)
+  // Festive Mostaganem street banners suspended overhead
   if (segIndex % 2 === 1) {
     const banner = new THREE.Mesh(
-      new THREE.PlaneGeometry(11.6, 0.75),
+      bannerGeo,
       segIndex % 4 === 1 ? bannerBlueMat : bannerGoldMat
     );
     banner.position.set(0, 6.9, 0);

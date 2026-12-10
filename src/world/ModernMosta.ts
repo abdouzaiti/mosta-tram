@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SEGMENT_LENGTH } from '../game/GameState';
 import {
+  bakeAndMergeGroup,
   createCoastalStreetlight,
   createMostaBuilding,
   createPalmTree,
@@ -8,6 +9,35 @@ import {
 
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.7 });
 const wireMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+
+let catenaryProto: THREE.Group | null = null;
+
+function getCatenarySystem(): THREE.Group {
+  if (catenaryProto) return catenaryProto.clone(true);
+
+  const g = new THREE.Group();
+  [-11, 11].forEach((pz) => {
+    const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.8, 8), poleMat);
+    poleL.position.set(-5.6, 3.4, pz);
+    const poleR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.8, 8), poleMat);
+    poleR.position.set(5.6, 3.4, pz);
+    const crossCable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 11.4, 5), wireMat);
+    crossCable.rotation.z = Math.PI / 2;
+    crossCable.position.set(0, 6.1, pz);
+    g.add(poleL, poleR, crossCable);
+  });
+
+  const tramWire = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.025, SEGMENT_LENGTH, 4),
+    wireMat
+  );
+  tramWire.rotation.x = Math.PI / 2;
+  tramWire.position.set(0, 6.0, 0);
+  g.add(tramWire);
+
+  catenaryProto = bakeAndMergeGroup(g);
+  return catenaryProto.clone(true);
+}
 
 export function buildModernScenery(container: THREE.Group, segIndex: number) {
   const stepZ = SEGMENT_LENGTH / 3;
@@ -42,26 +72,7 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
     container.add(bR);
   }
 
-  // Tramway overhead catenary poles & power line arches
-  [-11, 11].forEach((pz) => {
-    const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.8, 8), poleMat);
-    poleL.position.set(-5.6, 3.4, pz);
-    const poleR = poleL.clone();
-    poleR.position.set(5.6, 3.4, pz);
-    const crossCable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 11.4, 5), wireMat);
-    crossCable.rotation.z = Math.PI / 2;
-    crossCable.position.set(0, 6.1, pz);
-    container.add(poleL, poleR, crossCable);
-  });
-
-  // Longitudinal overhead tram catenary wire down center lane
-  const tramWire = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.025, SEGMENT_LENGTH, 4),
-    wireMat
-  );
-  tramWire.rotation.x = Math.PI / 2;
-  tramWire.position.set(0, 6.0, 0);
-  container.add(tramWire);
+  container.add(getCatenarySystem());
 
   // Palm trees & modern lights
   const palmL = createPalmTree(8.5);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ROAD_WIDTH, SEGMENT_LENGTH, ZoneId } from './GameState';
 import { getZoneAtDistance, populateZoneScenery, terrainHeightAt } from '../world/MostaWorld';
+import { disposeBuildingGeneratorCache } from '../world/BuildingGenerator';
 import { textureLibrary } from '../world/ProceduralTextures';
 
 interface WorldSegment {
@@ -176,8 +177,24 @@ export class SegmentManager {
 
   public reset(playerZ = 0) {
     const startIdx = Math.floor(-playerZ / SEGMENT_LENGTH) - 1;
+    const needed = new Set<number>();
     for (let i = 0; i < SEGMENTS_COUNT; i++) {
-      this.configureSegment(this.segments[i], startIdx + i);
+      needed.add(startIdx + i);
+    }
+
+    const toConfigure: WorldSegment[] = [];
+    for (const seg of this.segments) {
+      if (needed.has(seg.segIndex)) {
+        needed.delete(seg.segIndex);
+      } else {
+        toConfigure.push(seg);
+      }
+    }
+
+    let idxIter = 0;
+    const missingIndices = Array.from(needed);
+    for (const seg of toConfigure) {
+      this.configureSegment(seg, missingIndices[idxIter++]);
     }
   }
 
@@ -207,5 +224,6 @@ export class SegmentManager {
     this.roadMat.dispose();
     this.curbMat.dispose();
     this.sidewalkMat.dispose();
+    disposeBuildingGeneratorCache();
   }
 }

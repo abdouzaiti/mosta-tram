@@ -5,6 +5,7 @@ import { terrainHeightAt } from '../world/MostaWorld';
 
 interface CoinItem {
   active: boolean;
+  parked: boolean;
   x: number;
   yOffset: number;
   z: number;
@@ -209,7 +210,7 @@ export class CoinManager {
     this.mesh.frustumCulled = false;
 
     for (let i = 0; i < MAX_COINS; i++) {
-      this.coins.push({ active: false, x: 0, yOffset: 0, z: 999 });
+      this.coins.push({ active: false, parked: false, x: 0, yOffset: 0, z: 999 });
     }
     this.syncMatrices();
   }
@@ -225,6 +226,7 @@ export class CoinManager {
     for (const c of this.coins) {
       if (!c.active) {
         c.active = true;
+        c.parked = false;
         c.x = x;
         c.yOffset = yOffset;
         c.z = z;
@@ -285,10 +287,10 @@ export class CoinManager {
       }
 
       const worldY = terrainHeightAt(c.z) + c.yOffset;
-      const dx = playerX - c.x;
-      const dy = playerWorldY - worldY;
-      const dz = playerZ - c.z;
-      const distSq = dx * dx + dy * dy + dz * dz;
+      let dx = playerX - c.x;
+      let dy = playerWorldY - worldY;
+      let dz = playerZ - c.z;
+      let distSq = dx * dx + dy * dy + dz * dz;
 
       // Magnet smoothly pulls nearby coins into the runner
       if (hasMagnet && distSq < magnetRangeSq) {
@@ -296,10 +298,14 @@ export class CoinManager {
         c.x += dx * pull;
         c.yOffset += dy * pull;
         c.z += dz * pull;
+        dx = playerX - c.x;
+        dy = playerWorldY - (terrainHeightAt(c.z) + c.yOffset);
+        dz = playerZ - c.z;
+        distSq = dx * dx + dy * dy + dz * dz;
       }
 
       // Pickup radius
-      if (distSq < 1.25 * 1.25) {
+      if (distSq < 1.28 * 1.28) {
         c.active = false;
         onCollect();
       }
@@ -309,21 +315,32 @@ export class CoinManager {
   }
 
   private syncMatrices() {
+    let dirty = false;
     for (let i = 0; i < MAX_COINS; i++) {
       const c = this.coins[i];
       if (!c.active) {
-        _dummy.position.set(0, -100, 0);
-        _dummy.scale.setScalar(0.001);
-      } else {
-        const wy = terrainHeightAt(c.z) + c.yOffset + Math.sin(this.spin + c.z * 0.4) * 0.1;
-        _dummy.position.set(c.x, wy, c.z);
-        _dummy.rotation.set(0, this.spin + c.z * 0.15, 0);
-        _dummy.scale.setScalar(1);
+        if (!c.parked) {
+          _dummy.position.set(0, -100, 0);
+          _dummy.scale.setScalar(0.001);
+          _dummy.updateMatrix();
+          this.mesh.setMatrixAt(i, _dummy.matrix);
+          c.parked = true;
+          dirty = true;
+        }
+        continue;
       }
+      c.parked = false;
+      const wy = terrainHeightAt(c.z) + c.yOffset + Math.sin(this.spin + c.z * 0.4) * 0.1;
+      _dummy.position.set(c.x, wy, c.z);
+      _dummy.rotation.set(0, this.spin + c.z * 0.15, 0);
+      _dummy.scale.setScalar(1);
       _dummy.updateMatrix();
       this.mesh.setMatrixAt(i, _dummy.matrix);
+      dirty = true;
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    if (dirty) {
+      this.mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   public dispose() {

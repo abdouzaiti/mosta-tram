@@ -12,6 +12,7 @@ class AudioManager {
   private musicTimer: number | null = null;
   private stepIndex = 0;
   private isMusicPlaying = false;
+  private slideNoiseBuffer: AudioBuffer | null = null;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -101,15 +102,17 @@ class AudioManager {
     const ctx = this.ensureContext();
     if (!ctx || !this.sfxGain) return;
     const now = ctx.currentTime;
-    // Filtered noise whoosh
-    const bufferSize = Math.floor(ctx.sampleRate * 0.22);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    if (!this.slideNoiseBuffer) {
+      const bufferSize = Math.floor(ctx.sampleRate * 0.22);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      this.slideNoiseBuffer = buffer;
     }
     const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
+    noise.buffer = this.slideNoiseBuffer;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
@@ -255,6 +258,7 @@ class AudioManager {
     const leadPattern = [587.33, 0, 622.25, 739.99, 783.99, 0, 739.99, 622.25, 587.33, 0, 493.88, 587.33, 622.25, 0, 587.33, 0];
 
     this.musicTimer = window.setInterval(() => {
+      if (document.hidden) return;
       if (!this.ctx || !this.musicGain || this.ctx.state !== 'running') return;
       const { settings, phase } = useGameStore.getState();
       if (settings.muted || phase === 'paused') return;

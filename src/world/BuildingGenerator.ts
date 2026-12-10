@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { textureLibrary } from './ProceduralTextures';
 
 const stuccoNormal = textureLibrary.getStuccoNormalMap();
@@ -62,6 +63,77 @@ const mats = {
   }),
 };
 
+const signMatCache = new Map<string, THREE.MeshStandardMaterial>();
+const buildingProtoCache = new Map<string, THREE.Group>();
+const palmProtoCache = new Map<string, THREE.Group>();
+let boulevardTreeProto: THREE.Group | null = null;
+const streetlightProtos = new Map<boolean, THREE.Group>();
+
+/**
+ * Merges all static sub-meshes inside `source` into one mesh per material
+ * and disposes the intermediate sub-geometries so draw calls drop by ~10-15x.
+ */
+export function bakeAndMergeGroup(source: THREE.Group): THREE.Group {
+  source.updateMatrixWorld(true);
+  const buckets = new Map<
+    THREE.Material,
+    { geos: THREE.BufferGeometry[]; castShadow: boolean; receiveShadow: boolean }
+  >();
+  const sourceGeosToDispose = new Set<THREE.BufferGeometry>();
+
+  source.traverse((obj) => {
+    if (!(obj as THREE.Mesh).isMesh) return;
+    const mesh = obj as THREE.Mesh;
+    const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    if (!mat || !mesh.geometry) return;
+
+    sourceGeosToDispose.add(mesh.geometry);
+    const nonIndexed = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    nonIndexed.applyMatrix4(mesh.matrixWorld);
+
+    // Normalize attribute keys so mergeGeometries never fails across primitives
+    for (const attrName of Object.keys(nonIndexed.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+        nonIndexed.deleteAttribute(attrName);
+      }
+    }
+
+    let bucket = buckets.get(mat);
+    if (!bucket) {
+      bucket = { geos: [], castShadow: false, receiveShadow: false };
+      buckets.set(mat, bucket);
+    }
+    bucket.geos.push(nonIndexed);
+    if (mesh.castShadow) bucket.castShadow = true;
+    if (mesh.receiveShadow) bucket.receiveShadow = true;
+  });
+
+  for (const g of sourceGeosToDispose) {
+    g.dispose();
+  }
+
+  const baked = new THREE.Group();
+  for (const [mat, bucket] of buckets.entries()) {
+    if (bucket.geos.length === 0) continue;
+    const mergedGeo =
+      bucket.geos.length === 1 ? bucket.geos[0] : mergeGeometries(bucket.geos, false);
+    if (bucket.geos.length > 1) {
+      for (const g of bucket.geos) g.dispose();
+    }
+    if (!mergedGeo) continue;
+    mergedGeo.computeBoundingSphere();
+
+    const mergedMesh = new THREE.Mesh(mergedGeo, mat);
+    mergedMesh.castShadow = bucket.castShadow;
+    mergedMesh.receiveShadow = bucket.receiveShadow;
+    mergedMesh.matrixAutoUpdate = false;
+    mergedMesh.updateMatrix();
+    baked.add(mergedMesh);
+  }
+
+  return baked;
+}
+
 export interface BuildingOptions {
   width: number;
   depth: number;
@@ -72,8 +144,14 @@ export interface BuildingOptions {
 }
 
 export function createMostaBuilding(opts: BuildingOptions): THREE.Group {
-  const group = new THREE.Group();
   const { width, depth, height, style, wallColor = 'cream', signLabel } = opts;
+  const cacheKey = `${width}_${depth}_${height}_${style}_${wallColor}_${signLabel ?? ''}`;
+  const cached = buildingProtoCache.get(cacheKey);
+  if (cached) {
+    return cached.clone(true);
+  }
+
+  const group = new THREE.Group();
 
   const wallMat =
     wallColor === 'white'
@@ -126,7 +204,7 @@ export function createMostaBuilding(opts: BuildingOptions): THREE.Group {
 
     if (style !== 'kharouba') {
       const tank = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.45, 0.45, 0.95, 12),
+        new THREE.CylinderGeometry(0.45, 0.45, 0.95, 10),
         mats.skyAccent
       );
       tank.position.set(width * 0.25, height + 0.75, -depth * 0.2);
@@ -159,8 +237,8 @@ export function createMostaBuilding(opts: BuildingOptions): THREE.Group {
       if (style === 'historic' || style === 'coastal') {
         const shL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.48, 0.16), shutterMat);
         shL.position.set(cx - 0.72, fy, depth / 2 + 0.04);
-        const shR = shL.clone();
-        shR.position.x = cx + 0.72;
+        const shR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.48, 0.16), shutterMat);
+        shR.position.set(cx + 0.72, fy, depth / 2 + 0.04);
         group.add(shL, shR);
       }
 
@@ -212,12 +290,15 @@ export function createMostaBuilding(opts: BuildingOptions): THREE.Group {
   const awning = new THREE.Mesh(new THREE.BoxGeometry(width * 0.9, 0.22, 1.35), shopMat);
   awning.position.set(0, 3.05, depth / 2 + 0.56);
   awning.rotation.x = 0.24;
-  awning.castShadow = true;
   group.add(awning);
 
   if (signLabel) {
-    const signTex = textureLibrary.getSignTexture(signLabel, '#0f1f30', '#f8fafc');
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 });
+    let signMat = signMatCache.get(signLabel);
+    if (!signMat) {
+      const signTex = textureLibrary.getSignTexture(signLabel, '#0f1f30', '#f8fafc');
+      signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 });
+      signMatCache.set(signLabel, signMat);
+    }
     const sign = new THREE.Mesh(
       new THREE.BoxGeometry(Math.min(width * 0.78, 4.4), 0.82, 0.14),
       signMat
@@ -234,10 +315,18 @@ export function createMostaBuilding(opts: BuildingOptions): THREE.Group {
     group.add(door);
   }
 
-  return group;
+  const baked = bakeAndMergeGroup(group);
+  buildingProtoCache.set(cacheKey, baked);
+  return baked.clone(true);
 }
 
 export function createPalmTree(height = 8.8): THREE.Group {
+  const key = height.toFixed(1);
+  const cached = palmProtoCache.get(key);
+  if (cached) {
+    return cached.clone(true);
+  }
+
   const palm = new THREE.Group();
 
   // Ringed natural curved palm trunk
@@ -248,7 +337,7 @@ export function createPalmTree(height = 8.8): THREE.Group {
     const rBot = 0.28 - i * 0.022;
     const rTop = 0.24 - i * 0.022;
     const seg = new THREE.Mesh(
-      new THREE.CylinderGeometry(rTop, rBot, segH + 0.1, 9),
+      new THREE.CylinderGeometry(rTop, rBot, segH + 0.1, 8),
       i % 2 === 0 ? mats.palmTrunk : mats.palmRing
     );
     seg.position.set(offsetX, segH * i + segH / 2, 0);
@@ -275,20 +364,26 @@ export function createPalmTree(height = 8.8): THREE.Group {
     tip.scale.set(1.2, 1, 0.18);
     tip.position.set(0, 0.08, 2.35);
     tip.rotation.x = 1.95;
-    tip.castShadow = true;
 
     frondGroup.add(inner, tip);
     crown.add(frondGroup);
   }
   palm.add(crown);
-  return palm;
+
+  const baked = bakeAndMergeGroup(palm);
+  palmProtoCache.set(key, baked);
+  return baked.clone(true);
 }
 
 export function createBoulevardTree(): THREE.Group {
+  if (boulevardTreeProto) {
+    return boulevardTreeProto.clone(true);
+  }
+
   const tree = new THREE.Group();
 
   const whiteBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.28, 1.9, 10),
+    new THREE.CylinderGeometry(0.22, 0.28, 1.9, 9),
     mats.whiteTrunk
   );
   whiteBase.position.y = 0.95;
@@ -319,24 +414,29 @@ export function createBoulevardTree(): THREE.Group {
     tree.add(bush);
   });
 
-  return tree;
+  boulevardTreeProto = bakeAndMergeGroup(tree);
+  return boulevardTreeProto.clone(true);
 }
 
 export function createCoastalStreetlight(facingLeft = false): THREE.Group {
+  const cached = streetlightProtos.get(facingLeft);
+  if (cached) {
+    return cached.clone(true);
+  }
+
   const lamp = new THREE.Group();
   const dir = facingLeft ? -1 : 1;
 
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.065, 0.12, 6.2, 10),
+    new THREE.CylinderGeometry(0.065, 0.12, 6.2, 8),
     mats.silverPole
   );
   pole.position.y = 3.1;
   pole.rotation.z = dir * -0.09;
-  pole.castShadow = true;
   lamp.add(pole);
 
   const arm = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.04, 0.06, 1.7, 8),
+    new THREE.CylinderGeometry(0.04, 0.06, 1.7, 6),
     mats.silverPole
   );
   arm.position.set(dir * 0.9, 6.1, 0);
@@ -347,5 +447,29 @@ export function createCoastalStreetlight(facingLeft = false): THREE.Group {
   head.position.set(dir * 1.6, 6.35, 0);
   lamp.add(head);
 
-  return lamp;
+  const baked = bakeAndMergeGroup(lamp);
+  streetlightProtos.set(facingLeft, baked);
+  return baked.clone(true);
+}
+
+export function disposeBuildingGeneratorCache() {
+  const disposeGroup = (g: THREE.Group) => {
+    g.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        (obj as THREE.Mesh).geometry.dispose();
+      }
+    });
+  };
+  buildingProtoCache.forEach(disposeGroup);
+  buildingProtoCache.clear();
+  palmProtoCache.forEach(disposeGroup);
+  palmProtoCache.clear();
+  if (boulevardTreeProto) {
+    disposeGroup(boulevardTreeProto);
+    boulevardTreeProto = null;
+  }
+  streetlightProtos.forEach(disposeGroup);
+  streetlightProtos.clear();
+  signMatCache.forEach((m) => m.dispose());
+  signMatCache.clear();
 }

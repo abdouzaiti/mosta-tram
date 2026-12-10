@@ -7,11 +7,12 @@ import {
 } from './BuildingGenerator';
 
 const lawnMat = new THREE.MeshStandardMaterial({ color: 0x4d7c47, roughness: 0.9 });
+const lawnGeo = new THREE.BoxGeometry(5.5, 0.14, SEGMENT_LENGTH);
 
 export function buildKharoubaScenery(container: THREE.Group, segIndex: number) {
   // Spacious university & contemporary residential avenues
   [-12.5, 12.5].forEach((lx) => {
-    const lawn = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.14, SEGMENT_LENGTH), lawnMat);
+    const lawn = new THREE.Mesh(lawnGeo, lawnMat);
     lawn.position.set(lx, 0.02, 0);
     lawn.receiveShadow = true;
     container.add(lawn);

@@ -41,23 +41,23 @@ export function ShopModal() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-30 bg-[#07111c]/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-30 bg-[#07111c]/85 flex items-center justify-center p-3 sm:p-4 safe-top safe-bottom"
     >
-      <div className="w-full max-w-lg max-h-[88vh] bg-[#0d1f33] border border-white/15 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+      <div className="w-full max-w-lg max-h-[90dvh] bg-[#0d1f33] border border-white/15 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-white/10">
-          <div>
-            <h2 className="font-display text-2xl font-extrabold text-white">
+        <div className="flex items-center justify-between gap-2 sm:gap-4 px-4 py-3 sm:px-5 sm:py-4 border-b border-white/10">
+          <div className="min-w-0">
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white truncate">
               Runners & Shop
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-[11px] sm:text-xs text-slate-400 truncate">
               Unlock Algerian streetwear runners, hoverboards & upgrades
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg px-3 py-1.5">
-              <img src="/coin.png" alt="Coin" className="w-5 h-5 object-contain shrink-0" />
-              <span className="font-mono-num text-sm font-bold text-amber-300">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1 sm:px-3 sm:py-1.5">
+              <img src="/coin.png" alt="Coin" className="w-4 h-4 sm:w-5 sm:h-5 object-contain shrink-0" />
+              <span className="font-mono-num text-xs sm:text-sm font-bold text-amber-300">
                 {totalCoins.toLocaleString()}
               </span>
             </div>
@@ -68,7 +68,7 @@ export function ShopModal() {
                 setActiveModal('none');
               }}
               aria-label="Close shop"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/15 text-white cursor-pointer"
+              className="min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/15 text-white cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -76,7 +76,7 @@ export function ShopModal() {
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 gap-1 p-1.5 mx-5 mt-4 bg-[#081524] rounded-xl">
+        <div className="grid grid-cols-3 gap-1 p-1 sm:p-1.5 mx-4 mt-3 sm:mx-5 sm:mt-4 bg-[#081524] rounded-xl">
           {(
             [
               ['runners', 'Runners'],
@@ -91,7 +91,7 @@ export function ShopModal() {
                 audioManager.playButton();
                 setTab(id);
               }}
-              className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 tab === id
                   ? 'bg-sky-500 text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -103,7 +103,7 @@ export function ShopModal() {
         </div>
 
         {/* Content */}
-        <div className="p-5 overflow-y-auto space-y-3">
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-2.5 sm:space-y-3">
           {tab === 'runners' &&
             CHARACTERS.map((char) => {
               const unlocked = unlockedCharacters.includes(char.id);
@@ -113,7 +113,7 @@ export function ShopModal() {
               return (
                 <div
                   key={char.id}
-                  className={`flex items-center justify-between gap-4 p-4 rounded-xl border ${
+                  className={`flex items-center justify-between gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl border ${
                     selected
                       ? 'bg-sky-500/15 border-sky-400/60'
                       : 'bg-white/5 border-white/10'
@@ -175,14 +175,14 @@ export function ShopModal() {
           {tab === 'boards' && (
             <>
               {/* Buy Hoverboard Charges */}
-              <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-violet-500/15 border border-violet-400/40">
-                <div>
+              <div className="flex items-center justify-between gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl bg-violet-500/15 border border-violet-400/40">
+                <div className="min-w-0">
                   <p className="text-sm font-bold text-white flex items-center gap-1.5">
-                    <Zap className="w-4 h-4 text-violet-300" />
+                    <Zap className="w-4 h-4 text-violet-300 shrink-0" />
                     Hoverboard Charges
                   </p>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    In Stock: <span className="font-mono-num font-bold text-white">{hoverboardCharges}</span> · Double-tap or press H in run
+                    In Stock: <span className="font-mono-num font-bold text-white">{hoverboardCharges}</span> · Double-tap or press H
                   </p>
                 </div>
                 <button
@@ -191,13 +191,13 @@ export function ShopModal() {
                   onClick={() => {
                     if (buyHoverboardCharge()) audioManager.playCoin(2);
                   }}
-                  className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold shrink-0 ${
+                  className={`min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs font-bold shrink-0 ${
                     totalCoins >= 40
                       ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer'
                       : 'bg-white/5 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  +1 (40 Coins)
+                  +1 (40)
                 </button>
               </div>
 
@@ -209,15 +209,15 @@ export function ShopModal() {
                 return (
                   <div
                     key={board.id}
-                    className={`flex items-center justify-between gap-4 p-4 rounded-xl border ${
+                    className={`flex items-center justify-between gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl border ${
                       selected
                         ? 'bg-sky-500/15 border-sky-400/60'
                         : 'bg-white/5 border-white/10'
                     }`}
                   >
-                    <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                       <div
-                        className="w-11 h-11 rounded-xl shrink-0 border border-white/20"
+                        className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl shrink-0 border border-white/20"
                         style={{
                           backgroundColor: `#${board.primaryColor
                             .toString(16)
@@ -225,7 +225,7 @@ export function ShopModal() {
                         }}
                       />
                       <div className="min-w-0">
-                        <p className="text-base font-bold text-white truncate">
+                        <p className="text-sm sm:text-base font-bold text-white truncate">
                           {board.name}
                         </p>
                         <p className="text-xs text-slate-400 truncate">
@@ -240,7 +240,7 @@ export function ShopModal() {
                       onClick={() => {
                         if (selectOrBuyBoard(board.id)) audioManager.playPowerUp();
                       }}
-                      className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold shrink-0 ${
+                      className={`min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs font-bold shrink-0 ${
                         selected
                           ? 'bg-sky-500 text-slate-950'
                           : unlocked
@@ -268,12 +268,12 @@ export function ShopModal() {
               return (
                 <div
                   key={item.key}
-                  className="flex items-center justify-between gap-4 p-4 rounded-xl bg-white/5 border border-white/10"
+                  className="flex items-center justify-between gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl bg-white/5 border border-white/10"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-base font-bold text-white">{item.name}</p>
-                      <span className="font-mono-num text-xs text-sky-300">
+                      <p className="text-sm sm:text-base font-bold text-white truncate">{item.name}</p>
+                      <span className="font-mono-num text-xs text-sky-300 shrink-0">
                         Lv.{level}/5
                       </span>
                     </div>
@@ -282,7 +282,7 @@ export function ShopModal() {
                       {[1, 2, 3, 4, 5].map((pip) => (
                         <span
                           key={pip}
-                          className={`h-1.5 w-6 rounded-full ${
+                          className={`h-1.5 w-5 sm:w-6 rounded-full ${
                             pip <= level ? 'bg-sky-400' : 'bg-white/15'
                           }`}
                         />
@@ -296,7 +296,7 @@ export function ShopModal() {
                     onClick={() => {
                       if (upgradePowerUp(item.key)) audioManager.playPowerUp();
                     }}
-                    className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold shrink-0 ${
+                    className={`min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs font-bold shrink-0 ${
                       isMax
                         ? 'bg-emerald-500/20 text-emerald-300'
                         : canAfford

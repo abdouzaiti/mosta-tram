@@ -117,18 +117,24 @@ export function preloadTramModel(): Promise<boolean> {
   return loadPromise;
 }
 
+const sharedRampMat = new THREE.MeshStandardMaterial({
+  color: 0xf59e0b,
+  roughness: 0.5,
+  metalness: 0.2,
+});
+let cachedRampGeo: THREE.BoxGeometry | null = null;
+let cachedRampKey = '';
+
 function createRampMesh(width: number, length: number, roofHeight: number): THREE.Mesh {
-  const rampMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b,
-    roughness: 0.5,
-    metalness: 0.2,
-  });
   const rampLen = 5.2;
   const angle = Math.atan2(roofHeight - 0.15, rampLen * 0.85);
-  const ramp = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.86, 0.24, rampLen),
-    rampMat
-  );
+  const key = `${width.toFixed(2)}`;
+  if (!cachedRampGeo || cachedRampKey !== key) {
+    cachedRampGeo?.dispose();
+    cachedRampGeo = new THREE.BoxGeometry(width * 0.86, 0.24, rampLen);
+    cachedRampKey = key;
+  }
+  const ramp = new THREE.Mesh(cachedRampGeo, sharedRampMat);
   ramp.position.set(0, roofHeight * 0.48, length / 2 + 2.2);
   ramp.rotation.x = angle;
   ramp.castShadow = true;
@@ -136,20 +142,23 @@ function createRampMesh(width: number, length: number, roofHeight: number): THRE
   return ramp;
 }
 
+const fbBlueMat = new THREE.MeshStandardMaterial({ color: 0x1295e8, roughness: 0.35 });
+const fbWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+const fbDarkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 });
+const fbLowerGeo = new THREE.BoxGeometry(2.16, 1.0, 18.6);
+const fbMidGeo = new THREE.BoxGeometry(2.12, 1.35, 18.4);
+const fbTopGeo = new THREE.BoxGeometry(2.16, 0.4, 18.6);
+
 /**
  * Procedural fallback tram while `/models/tram.glb` streams in.
  */
 function createProceduralFallbackTram(): THREE.Group {
   const g = new THREE.Group();
-  const blueMat = new THREE.MeshStandardMaterial({ color: 0x1295e8, roughness: 0.35 });
-  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 });
-
-  const lower = new THREE.Mesh(new THREE.BoxGeometry(2.16, 1.0, 18.6), blueMat);
+  const lower = new THREE.Mesh(fbLowerGeo, fbBlueMat);
   lower.position.y = 0.6;
-  const mid = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.35, 18.4), darkMat);
+  const mid = new THREE.Mesh(fbMidGeo, fbDarkMat);
   mid.position.y = 1.78;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.4, 18.6), whiteMat);
+  const top = new THREE.Mesh(fbTopGeo, fbWhiteMat);
   top.position.y = 2.65;
   g.add(lower, mid, top);
   return g;

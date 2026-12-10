@@ -27,14 +27,12 @@ export function resolveCollisions(
     const halfW = obs.width * 0.46;
     const halfL = obs.length * 0.48;
 
-    // Quick Z + X broadphase
+    // Quick X broadphase
     if (_pMax.x < obsX - halfW || _pMin.x > obsX + halfW) continue;
-
-    const obsGroundY = terrainHeightAt(obs.z);
 
     // Check walkable yellow ramp in front (+Z) of tram_ramp
     if (obs.hasRamp) {
-      const rampStartZ = obs.z + obs.length * 0.5 + 4.4;
+      const rampStartZ = obs.z + obs.length * 0.5 + 4.8;
       const rampEndZ = obs.z + obs.length * 0.5 - 0.5;
       if (player.posZ <= rampStartZ && player.posZ >= rampEndZ) {
         const t = THREE.MathUtils.clamp(
@@ -48,14 +46,21 @@ export function resolveCollisions(
       }
     }
 
+    // Z broadphase
     if (_pMax.z < obs.z - halfL || _pMin.z > obs.z + halfL) continue;
 
-    // Check walkable tram roof when player is already elevated
-    if (obs.walkableRoof && player.posY >= obs.height - 0.72) {
+    // Walkable tram roof: only land on top if player is near/above roof height and not jumping upward into its side
+    const canSurfRoof =
+      obs.walkableRoof &&
+      (player.posY >= obs.height - 0.2 ||
+        (player.posY >= obs.height - 0.68 && player.verticalVelocity <= 2.5));
+
+    if (canSurfRoof) {
       if (obs.height > roofHeight) roofHeight = obs.height;
       continue;
     }
 
+    const obsGroundY = terrainHeightAt(obs.z);
     const obsMinY = obsGroundY + obs.clearanceBottom;
     const obsMaxY = obsGroundY + obs.height;
 
