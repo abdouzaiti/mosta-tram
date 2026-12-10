@@ -5,59 +5,8 @@ import {
   createMostaBuilding,
   createPalmTree,
 } from './BuildingGenerator';
-import { terrainHeightAt, terrainSlopeAt } from './MostaWorld';
+import { SEA_LEVEL, terrainHeightAt, terrainSlopeAt } from './MostaWorld';
 import { createSalamandreMuralBuilding } from './SalamandreLandmark';
-
-// Shared animated Mediterranean ocean shader material (extended MeshPhysicalMaterial)
-const seaUniforms = { uTime: { value: 0 } };
-
-export function updateWaterTime(elapsed: number) {
-  seaUniforms.uTime.value = elapsed;
-}
-
-export function createMediterraneanWaterMaterial(isSunset: boolean): THREE.MeshPhysicalMaterial {
-  const mat = new THREE.MeshPhysicalMaterial({
-    color: isSunset ? 0x0e4d73 : 0x075985,
-    roughness: 0.09,
-    metalness: 0.25,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 2.1,
-  });
-
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = seaUniforms.uTime;
-    shader.vertexShader = `
-      uniform float uTime;
-      varying vec3 vWaterWorld;
-      ${shader.vertexShader}
-    `.replace(
-      '#include <begin_vertex>',
-      `
-      #include <begin_vertex>
-      float w1 = sin(position.x * 0.22 + uTime * 1.9) * cos(position.y * 0.18 + uTime * 1.4) * 0.14;
-      float w2 = sin((position.x + position.y) * 0.45 - uTime * 2.6) * 0.06;
-      transformed.z += w1 + w2;
-      vWaterWorld = position;
-      `
-    );
-
-    shader.fragmentShader = `
-      uniform float uTime;
-      varying vec3 vWaterWorld;
-      ${shader.fragmentShader}
-    `.replace(
-      '#include <normal_fragment_maps>',
-      `
-      #include <normal_fragment_maps>
-      float rx = cos(vWaterWorld.x * 0.8 + uTime * 2.5) * 0.09 + cos(vWaterWorld.x * 2.1 - uTime * 3.1) * 0.04;
-      float ry = sin(vWaterWorld.y * 0.7 + uTime * 2.1) * 0.09 + sin(vWaterWorld.y * 1.9 + uTime * 2.9) * 0.04;
-      normal = normalize(normal + vec3(rx, 0.0, ry));
-      `
-    );
-  };
-  return mat;
-}
 
 const SEG_BAYS = 4;
 const BAY_LEN = SEGMENT_LENGTH / SEG_BAYS; // 11.0m modular corniche bays
@@ -178,14 +127,6 @@ function ensureSalamandreTextures() {
 }
 
 // --- Shared Materials ---
-const seaMat = createMediterraneanWaterMaterial(false);
-const foamMat = new THREE.MeshStandardMaterial({
-  color: 0xf0f9ff,
-  roughness: 0.52,
-  transparent: true,
-  opacity: 0.62,
-});
-
 const redWhiteCurbMat = new THREE.MeshStandardMaterial({ roughness: 0.72 });
 const creamStoneMat = new THREE.MeshStandardMaterial({ color: 0xe3ddd2, roughness: 0.82 });
 const darkSlateMat = new THREE.MeshStandardMaterial({ roughness: 0.78 });
@@ -243,33 +184,13 @@ let pierProto: THREE.Group | null = null;
 let boatProto: THREE.Group | null = null;
 let kioskProto: THREE.Group | null = null;
 let buntingProto: THREE.Group | null = null;
+let waterlineRocksProto: THREE.Group | null = null;
 
-let seaPlaneGeo: THREE.PlaneGeometry | null = null;
-let foamGeo: THREE.PlaneGeometry | null = null;
-let outerFoamGeo: THREE.PlaneGeometry | null = null;
 let breakwaterGeo: THREE.BoxGeometry | null = null;
 
-function getSeaPlaneGeo(): THREE.PlaneGeometry {
-  if (!seaPlaneGeo) {
-    seaPlaneGeo = new THREE.PlaneGeometry(195, SEGMENT_LENGTH + 2, 26, 12);
-  }
-  return seaPlaneGeo;
-}
-function getFoamGeo(): THREE.PlaneGeometry {
-  if (!foamGeo) {
-    foamGeo = new THREE.PlaneGeometry(2.6, SEGMENT_LENGTH + 0.5);
-  }
-  return foamGeo;
-}
-function getOuterFoamGeo(): THREE.PlaneGeometry {
-  if (!outerFoamGeo) {
-    outerFoamGeo = new THREE.PlaneGeometry(1.7, SEGMENT_LENGTH + 0.5);
-  }
-  return outerFoamGeo;
-}
 function getBreakwaterGeo(): THREE.BoxGeometry {
   if (!breakwaterGeo) {
-    breakwaterGeo = new THREE.BoxGeometry(10, 2.2, SEGMENT_LENGTH + 18);
+    breakwaterGeo = new THREE.BoxGeometry(10, 2.6, SEGMENT_LENGTH + 18);
   }
   return breakwaterGeo;
 }
@@ -289,44 +210,44 @@ function getCornicheBayProto(withStairs: boolean): THREE.Group {
   if (!withStairs && bayProtoPlain) return bayProtoPlain.clone(true);
 
   const g = new THREE.Group();
-  const len = BAY_LEN + 0.14; // slight joint overlap across curved coastal hills
+  const len = BAY_LEN;
 
-  // 1. Red & white painted road curb cap covering standard left curb (-4.86)
-  const rwCurb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.15, len), redWhiteCurbMat);
-  rwCurb.position.set(-4.86, 0.125, 0);
+  // 1. Red & white painted road curb cap replacing left curb (-4.86)
+  const rwCurb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, len), redWhiteCurbMat);
+  rwCurb.position.set(-4.86, 0.04, 0);
   rwCurb.receiveShadow = true;
   g.add(rwCurb);
 
   // 2. Upper Promenade Band (-5.02 .. -14.25, top y = +0.16)
-  // Cream stone border strips framing a central dark-slate tiled bay (exact aerial pattern)
+  // Cream stone border strips framing a central dark-slate tiled bay (zero coplanar overlap)
   const roadEdgeCream = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.26, len), creamStoneMat);
-  roadEdgeCream.position.set(-5.8, 0.03, 0);
+  roadEdgeCream.position.set(-5.795, 0.03, 0);
   roadEdgeCream.receiveShadow = true;
   g.add(roadEdgeCream);
 
   const seaEdgeCream = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.26, len), creamStoneMat);
-  seaEdgeCream.position.set(-13.72, 0.03, 0);
+  seaEdgeCream.position.set(-13.725, 0.03, 0);
   seaEdgeCream.receiveShadow = true;
   g.add(seaEdgeCream);
 
   [-BAY_LEN / 2 + 0.58, BAY_LEN / 2 - 0.58].forEach((bz) => {
-    const crossCream = new THREE.Mesh(new THREE.BoxGeometry(6.75, 0.26, 1.24), creamStoneMat);
-    crossCream.position.set(-9.85, 0.03, bz);
+    const crossCream = new THREE.Mesh(new THREE.BoxGeometry(6.62, 0.26, 1.16), creamStoneMat);
+    crossCream.position.set(-9.885, 0.03, bz);
     crossCream.receiveShadow = true;
     g.add(crossCream);
   });
 
   const slateBay = new THREE.Mesh(
-    new THREE.BoxGeometry(6.75, 0.26, BAY_LEN - 2.2),
+    new THREE.BoxGeometry(6.62, 0.26, BAY_LEN - 2.32),
     darkSlateMat
   );
-  slateBay.position.set(-9.85, 0.032, 0);
+  slateBay.position.set(-9.885, 0.032, 0);
   slateBay.receiveShadow = true;
   g.add(slateBay);
 
   // Dark square palm tree-grate collar centered in each dark slate bay
   const treeGrate = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.06, 1.22), darkGrateMat);
-  treeGrate.position.set(-9.85, 0.17, 0);
+  treeGrate.position.set(-9.885, 0.17, 0);
   g.add(treeGrate);
 
   // 3. Sculpted Seafoam-Aqua Curved Amphitheater Retaining Ledge (-14.1 .. -15.3)
@@ -382,11 +303,17 @@ function getCornicheBayProto(withStairs: boolean): THREE.Group {
   lowerWalk.receiveShadow = true;
   g.add(lowerWalk);
 
-  // Pale concrete seawall retaining apron dropping down into the boulder armor (-19.25)
-  const seawallDrop = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.55, len), seawallBaseMat);
-  seawallDrop.position.set(-19.12, -0.95, 0);
+  // Deep concrete seawall retaining apron extending below sea level even on coastal rises
+  const seawallDrop = new THREE.Mesh(new THREE.BoxGeometry(0.75, 7.2, len), seawallBaseMat);
+  seawallDrop.position.set(-19.22, -3.75, 0);
   seawallDrop.receiveShadow = true;
   g.add(seawallDrop);
+
+  // Sloped upper riprap dike backing directly against the concrete seawall
+  const dikeCore = new THREE.Mesh(new THREE.BoxGeometry(3.4, 6.2, len), redArmorRockMat);
+  dikeCore.position.set(-20.4, -3.9, 0);
+  dikeCore.rotation.z = 0.28;
+  g.add(dikeCore);
 
   // 5. Iconic Salamandre Sculpted Seawall Railing (-19.06):
   // Curved grey stanchion posts + 3 continuous horizontal brushed-silver tubular rails
@@ -423,30 +350,19 @@ function getCornicheBayProto(withStairs: boolean): THREE.Group {
     g.add(foot, lowerStem, upperStem, lobeCap);
   }
 
-  // 6. Sloped Red-Ochre & Dark Basalt Riprap Coastal Armor Boulders (-19.6 .. -24.5)
+  // 6. Upper Terracotta Riprap Armor Boulders cascading down the seawall slope
   for (let r = 0; r < 14; r++) {
     const rz = -BAY_LEN / 2 + ((r + 0.5) / 14) * BAY_LEN;
     const jitterX = ((r * 37) % 10) * 0.07;
 
-    // Upper dry terracotta/reddish coastal boulders
     const upperRock = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.75 + (r % 3) * 0.18, 0),
+      new THREE.DodecahedronGeometry(0.85 + (r % 3) * 0.2, 0),
       r % 2 === 0 ? redArmorRockMat : warmArmorRockMat
     );
-    upperRock.scale.set(1.25, 0.78, 1.35);
-    upperRock.position.set(-20.3 - jitterX, -0.68 - (r % 2) * 0.16, rz);
+    upperRock.scale.set(1.35, 0.85, 1.35);
+    upperRock.position.set(-20.35 - jitterX, -0.82 - (r % 2) * 0.24, rz);
     upperRock.rotation.set(r * 0.7, r * 1.1, r * 0.5);
     g.add(upperRock);
-
-    // Lower wet basalt boulders right in the breaking surf
-    const lowerRock = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.82 + ((r + 1) % 3) * 0.18, 0),
-      wetBasaltRockMat
-    );
-    lowerRock.scale.set(1.3, 0.68, 1.4);
-    lowerRock.position.set(-22.5 - jitterX * 1.6, -1.24 - (r % 2) * 0.12, rz + 0.3);
-    lowerRock.rotation.set(r * 1.3, r * 0.8, r * 0.9);
-    g.add(lowerRock);
   }
 
   const baked = bakeAndMergeGroup(g);
@@ -644,11 +560,43 @@ function getFestivalBunting(): THREE.Group {
   return buntingProto.clone(true);
 }
 
+function getWaterlineRocksProto(): THREE.Group {
+  if (waterlineRocksProto) return waterlineRocksProto.clone(true);
+
+  const g = new THREE.Group();
+  for (let r = 0; r < 14; r++) {
+    const rz = -BAY_LEN / 2 + ((r + 0.5) / 14) * BAY_LEN;
+    const jitterX = ((r * 37) % 10) * 0.08;
+
+    const midRock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.95 + (r % 3) * 0.22, 0),
+      r % 2 === 0 ? redArmorRockMat : warmArmorRockMat
+    );
+    midRock.scale.set(1.35, 0.75, 1.4);
+    midRock.position.set(-21.2 - jitterX, 0.42, rz);
+    midRock.rotation.set(r * 0.8, r * 1.2, r * 0.4);
+    g.add(midRock);
+
+    const wetRock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.05 + ((r + 1) % 3) * 0.22, 0),
+      wetBasaltRockMat
+    );
+    wetRock.scale.set(1.4, 0.72, 1.45);
+    wetRock.position.set(-23.2 - jitterX * 1.5, -0.04, rz + 0.35);
+    wetRock.rotation.set(r * 1.3, r * 0.8, r * 0.9);
+    g.add(wetRock);
+  }
+
+  waterlineRocksProto = bakeAndMergeGroup(g);
+  return waterlineRocksProto.clone(true);
+}
+
 export function buildSalamandreScenery(container: THREE.Group, segIndex: number) {
   ensureSalamandreTextures();
   const segCenterZ = -segIndex * SEGMENT_LENGTH;
   const segBaseY = terrainHeightAt(segCenterZ);
   const localSeg = ((segIndex % 6) + 6) % 6;
+  const seaLocalY = SEA_LEVEL - segBaseY;
 
   // 1. Modular 2-tier Corniche Bays conforming cleanly to road hills
   for (let b = 0; b < SEG_BAYS; b++) {
@@ -662,6 +610,11 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
     bay.position.set(0, dy, bayZ);
     bay.rotation.x = slope;
     container.add(bay);
+
+    // Wet coastal armor boulders anchored right at true world SEA_LEVEL so waves break against them
+    const wlRocks = getWaterlineRocksProto();
+    wlRocks.position.set(0, seaLocalY, bayZ);
+    container.add(wlRocks);
 
     // Tall straight Date Palm standing inside every dark-slate promenade bay
     const palmH = 10.4 + ((segIndex + b) % 2) * 1.1;
@@ -678,32 +631,17 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
     container.add(vLamp);
   }
 
-  // 2. Animated Mediterranean ocean + breaking wave surf lines + pier / harbour breakwater
-  const seaPlane = new THREE.Mesh(getSeaPlaneGeo(), seaMat);
-  seaPlane.rotation.x = -Math.PI / 2;
-  seaPlane.position.set(-118, -1.38, 0);
-  container.add(seaPlane);
-
-  const innerFoam = new THREE.Mesh(getFoamGeo(), foamMat);
-  innerFoam.rotation.x = -Math.PI / 2;
-  innerFoam.position.set(-24.6, -1.32, 0);
-  container.add(innerFoam);
-
-  const outerFoam = new THREE.Mesh(getOuterFoamGeo(), foamMat);
-  outerFoam.rotation.x = -Math.PI / 2;
-  outerFoam.position.set(-31.8, -1.33, 0);
-  container.add(outerFoam);
-
+  // 2. Sea-level pier, moored boats & distant breakwater (ocean is single continuous mesh in GameEngine)
   if (localSeg % 2 === 1) {
     const pier = getCoastalPierProto();
-    pier.position.set(0, 0, 0);
+    pier.position.set(0, seaLocalY + 1.15, 0);
     container.add(pier);
 
     const boat1 = createFishingBoat();
-    boat1.position.set(-37.5, -1.25, -8.0);
+    boat1.position.set(-37.5, seaLocalY + 0.08, -8.0);
     boat1.rotation.y = 0.22;
     const boat2 = createFishingBoat();
-    boat2.position.set(-41.0, -1.25, 9.2);
+    boat2.position.set(-41.0, seaLocalY + 0.08, 9.2);
     boat2.rotation.y = -0.18;
     container.add(boat1, boat2);
   }
@@ -711,7 +649,7 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
   // Distant harbour breakwater wall silhouette visible out across the horizon (photo 3)
   if (localSeg === 1 || localSeg === 2 || localSeg === 4) {
     const breakwater = new THREE.Mesh(getBreakwaterGeo(), jettyDarkMat);
-    breakwater.position.set(-84, -0.75, 0);
+    breakwater.position.set(-84, seaLocalY + 0.55, 0);
     container.add(breakwater);
   }
 
@@ -795,19 +733,9 @@ export function disposeSalamandreCache() {
   kioskProto = null;
   disposeGroup(buntingProto);
   buntingProto = null;
+  disposeGroup(waterlineRocksProto);
+  waterlineRocksProto = null;
 
-  if (seaPlaneGeo) {
-    seaPlaneGeo.dispose();
-    seaPlaneGeo = null;
-  }
-  if (foamGeo) {
-    foamGeo.dispose();
-    foamGeo = null;
-  }
-  if (outerFoamGeo) {
-    outerFoamGeo.dispose();
-    outerFoamGeo = null;
-  }
   if (breakwaterGeo) {
     breakwaterGeo.dispose();
     breakwaterGeo = null;

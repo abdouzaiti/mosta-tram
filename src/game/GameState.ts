@@ -99,8 +99,8 @@ export const ZONES: Record<ZoneId, ZoneMeta> = {
 export const ZONE_SEQUENCE: ZoneId[] = [
   'historic',
   'modern',
-  'salamandre',
   'sablettes',
+  'salamandre',
   'montee',
   'kharouba',
 ];

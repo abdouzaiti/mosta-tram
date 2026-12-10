@@ -12,7 +12,8 @@ export type ObstacleKind =
   | 'low_barrier'
   | 'high_sign'
   | 'delivery_van'
-  | 'cones';
+  | 'cones'
+  | 'rondpoint';
 
 export interface ActiveObstacle {
   id: number;
@@ -210,6 +211,7 @@ export class ObstacleManager {
   private pools = new Map<ObstacleKind, THREE.Group[]>();
   private nextId = 1;
   private spawnCursorZ = -58;
+  private lastSpawnedRoundaboutCycle = -1;
   private unsubTramReady: () => void;
 
   constructor() {
@@ -270,6 +272,8 @@ export class ObstacleManager {
       case 'delivery_van':
       case 'cones':
         return this.getProto(kind);
+      case 'rondpoint':
+        return new THREE.Group();
     }
   }
 
@@ -293,6 +297,7 @@ export class ObstacleManager {
     }
     this.active = [];
     this.spawnCursorZ = startZ;
+    this.lastSpawnedRoundaboutCycle = -1;
   }
 
   public spawnObstacle(
@@ -344,6 +349,10 @@ export class ObstacleManager {
       width = 2.0;
       height = 0.85;
       length = 0.7;
+    } else if (kind === 'rondpoint') {
+      width = 3.85;
+      height = 3.8;
+      length = 3.6;
     }
 
     const obs: ActiveObstacle = {
@@ -435,14 +444,29 @@ export class ObstacleManager {
 
     // Spawn new obstacle rows up to 175m ahead
     const difficulty = THREE.MathUtils.clamp(distanceMeters / 1600, 0, 1);
+    const totalCycle = 1584;
     while (this.spawnCursorZ > playerZ - 175) {
+      // Reserve clear roundabout passage around centered Sablettes Rond-Point (w = 530m mod 1584)
+      const cursorCycle = Math.floor(Math.max(0, -this.spawnCursorZ) / totalCycle);
+      const roundZ = -(cursorCycle * totalCycle + 530);
+      if (this.spawnCursorZ <= roundZ + 34 && this.spawnCursorZ >= roundZ - 32) {
+        if (cursorCycle > this.lastSpawnedRoundaboutCycle) {
+          this.lastSpawnedRoundaboutCycle = cursorCycle;
+          this.spawnObstacle('rondpoint', 1, roundZ);
+          onRowSpawned(roundZ, new Map([[1, 'rondpoint']]));
+        }
+        this.spawnCursorZ = roundZ - 34;
+        continue;
+      }
+
       const rowMap = new Map<number, ObstacleKind>();
       const patternRoll = Math.random();
 
       if (patternRoll < 0.24) {
         // Signature Blue Tram showcase row (1 moving or static/ramp tram + optional passable obstacle)
         const tramLane = Math.floor(Math.random() * 3);
-        const wantsMoving = Math.random() < 0.42;
+        const nearRoundaboutExit = Math.abs(this.spawnCursorZ - (roundZ - 34)) < 36;
+        const wantsMoving = Math.random() < 0.42 && !(nearRoundaboutExit && tramLane === 1);
         const canMove = wantsMoving && this.isLaneClearAheadForMovingTram(tramLane, this.spawnCursorZ);
         const tramKind: ObstacleKind = canMove
           ? 'tram_moving'

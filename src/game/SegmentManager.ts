@@ -5,6 +5,8 @@ import { disposeBuildingGeneratorCache } from '../world/BuildingGenerator';
 import { disposeEverestLandmarkCache } from '../world/EverestAcademyLandmark';
 import { disposeKharoubaPortailleCache } from '../world/KharoubaPortaille';
 import { disposeMonteeCache } from '../world/Montee';
+import { disposeSablettesCache } from '../world/Sablettes';
+import { disposeSablettesLandmarkCache } from '../world/SablettesLandmarks';
 import { disposeSalamandreCache } from '../world/Salamandre';
 import { disposeSalamandreLandmarkCache } from '../world/SalamandreLandmark';
 import { textureLibrary } from '../world/ProceduralTextures';
@@ -166,6 +168,15 @@ export class SegmentManager {
     seg.centerZ = centerZ;
     seg.group.position.set(0, terrainHeightAt(centerZ), centerZ);
 
+    const localSeg = ((segIndex % 6) + 6) % 6;
+    const isSablettesRoundabout = zone === 'sablettes' && localSeg === 0;
+
+    // Hide generic road-edge ribbons wherever coastal promenades or the widened roundabout plaza replace them cleanly
+    seg.sidewalkL.visible = zone !== 'sablettes' && zone !== 'salamandre';
+    seg.curbL.visible = zone !== 'salamandre' && !isSablettesRoundabout;
+    seg.sidewalkR.visible = !isSablettesRoundabout;
+    seg.curbR.visible = !isSablettesRoundabout;
+
     conformGeometryToTerrain(seg.roadMesh.geometry, this.roadBasePos, centerZ, -0.12);
     conformGeometryToTerrain(seg.curbL.geometry, this.curbBasePos, centerZ, 0.02);
     conformGeometryToTerrain(seg.curbR.geometry, this.curbBasePos, centerZ, 0.02);
@@ -233,6 +244,8 @@ export class SegmentManager {
     disposeMonteeCache();
     disposeKharoubaPortailleCache();
     disposeEverestLandmarkCache();
+    disposeSablettesCache();
+    disposeSablettesLandmarkCache();
     disposeSalamandreCache();
     disposeSalamandreLandmarkCache();
   }

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { useGameStore } from '../store/useGameStore';
+import { MediterraneanOcean } from '../world/MediterraneanOcean';
 import { getZoneAtDistance, terrainHeightAt } from '../world/MostaWorld';
 import { setTextureMaxAnisotropy, textureLibrary } from '../world/ProceduralTextures';
-import { updateWaterTime } from '../world/Salamandre';
 import { isAbdouReady, onAbdouModelReady } from '../world/AbdouModel';
 import { createBlueTram, isTramReady, onTramModelReady } from '../world/TramModel';
 import { SkyDome } from '../world/SkyDome';
@@ -65,6 +65,7 @@ export class GameEngine {
   private sunLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private skyDome: SkyDome;
+  private ocean: MediterraneanOcean;
 
   private player: PlayerController;
   private cameraCtrl: CameraController;
@@ -132,9 +133,11 @@ export class GameEngine {
 
     this.camera = new THREE.PerspectiveCamera(58, width / height, 0.2, 270);
 
-    // Physical Sky Dome with Rayleigh gradient & volumetric clouds
+    // Physical Sky Dome with Rayleigh gradient & volumetric clouds + Continuous GTA-style Ocean
     this.skyDome = new SkyDome();
     this.scene.add(this.skyDome.mesh);
+    this.ocean = new MediterraneanOcean();
+    this.scene.add(this.ocean.mesh);
 
     // Cinematic 3-point outdoor lighting rig
     this.hemiLight = new THREE.HemisphereLight(
@@ -460,7 +463,6 @@ export class GameEngine {
     this.pausedRendered = false;
     this.needsRender = false;
     this.elapsed += dt;
-    updateWaterTime(this.elapsed);
 
     if (phase === 'menu') {
       this.player.updateMenuIdle(dt, this.elapsed);
@@ -694,6 +696,9 @@ export class GameEngine {
       nextZone === 'sablettes' ? 0.14 : 0.34,
       blend
     );
+    const sunsetBlend =
+      zone === 'sablettes' ? 1 - blend : nextZone === 'sablettes' ? blend : 0;
+
     this.skyDome.update(
       this.elapsed,
       this.camera.position,
@@ -701,6 +706,16 @@ export class GameEngine {
       _skyColorA,
       _sunColorA,
       sunElev
+    );
+    this.ocean.update(
+      this.elapsed,
+      pz,
+      _zenithA,
+      _skyColorA,
+      _fogColorA,
+      _sunColorA,
+      sunElev,
+      sunsetBlend
     );
 
     return { zone, nextZone, blend };
@@ -718,6 +733,7 @@ export class GameEngine {
     this.unsubTramReady();
 
     this.skyDome.dispose();
+    this.ocean.dispose();
     this.segmentMgr.dispose();
     this.obstacleMgr.dispose();
     this.powerUpMgr.dispose();

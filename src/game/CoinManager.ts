@@ -266,6 +266,17 @@ export class CoinManager {
   }
 
   public spawnTrailForRow(rowZ: number, occupiedLanes: Map<number, ObstacleKind>) {
+    if (occupiedLanes.get(1) === 'rondpoint') {
+      for (let i = -3; i <= 3; i++) {
+        const dz = i * 2.15;
+        const curve = Math.cos((i / 3) * (Math.PI / 2));
+        const offset = curve * 0.65;
+        this.spawnOne(LANE_POSITIONS[0] - offset, 0.9, rowZ + dz);
+        this.spawnOne(LANE_POSITIONS[2] + offset, 0.9, rowZ + dz);
+      }
+      return;
+    }
+
     // Pick an open lane or a jump-arc / tram-roof lane for inviting Mosta coins
     const openLanes = [0, 1, 2].filter((l) => !occupiedLanes.has(l));
     if (openLanes.length > 0 && Math.random() < 0.85) {

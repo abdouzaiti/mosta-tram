@@ -8,11 +8,13 @@ import { buildSablettesScenery } from './Sablettes';
 import { buildSalamandreScenery } from './Salamandre';
 
 const ZONE_SPAN_METERS = 264; // Exact 6 * 44m segments per district
+export const SEA_LEVEL = -1.65;
 
 /**
  * Mostaganem's coastal amphitheater + Montée Kharouba viaduct topography:
  * - Flat at start (0m) for clean menu showcase
- * - Gentle coastal hills across Historic, Modern, Salamandre & Sablettes
+ * - Non-negative rolling coastal hills across Historic, Modern & Salamandre (always above SEA_LEVEL)
+ * - Gentle level seaside boulevard (+0.45m) along Plage Les Sablettes for a seamless beach shoreline
  * - Smooth steep viaduct climb ("la montée") up +10.5m to the Kharouba plateau
  * - Level +10.5m Kharouba plateau (City on right, Forest + Portaille on left)
  * - Smooth exit ramp returning seamlessly to 0m before the next loop
@@ -25,9 +27,14 @@ export function terrainHeightAt(z: number): number {
 
   const hillEnv =
     THREE.MathUtils.smoothstep(w, 16, 85) *
-    (1 - THREE.MathUtils.smoothstep(w, 960, 1034));
-  const hills =
-    (Math.sin(w * 0.022) * 1.65 + Math.sin(w * 0.0095 + 1.1) * 1.15) * hillEnv;
+    (1 - THREE.MathUtils.smoothstep(w, 990, 1044));
+
+  const hillyWaves =
+    Math.sin(w * 0.022) * 1.45 + Math.sin(w * 0.0095 + 1.1) * 1.05 + 2.55;
+  const sablettesFlat =
+    THREE.MathUtils.smoothstep(w, 452, 504) *
+    (1 - THREE.MathUtils.smoothstep(w, 775, 835));
+  const hills = THREE.MathUtils.lerp(hillyWaves, 0.45, sablettesFlat) * hillEnv;
 
   const climb = THREE.MathUtils.smoothstep(w, 1048, 1264);
   const descend = 1 - THREE.MathUtils.smoothstep(w, 1474, 1562);

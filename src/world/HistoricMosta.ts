@@ -29,7 +29,9 @@ const bannerGoldMat = new THREE.MeshStandardMaterial({
 let clockMat: THREE.MeshStandardMaterial | null = null;
 let cityHallProto: THREE.Group | null = null;
 let bordjFortProto: THREE.Group | null = null;
+const cityGroundMat = new THREE.MeshStandardMaterial({ color: 0x9c968b, roughness: 0.94 });
 const bannerGeo = new THREE.PlaneGeometry(11.6, 0.75);
+const cityGroundGeo = new THREE.BoxGeometry(58, 0.25, SEGMENT_LENGTH + 0.5);
 
 /**
  * Inspired stylized recreation of Mostaganem's iconic White City Hall Clock Tower
@@ -135,6 +137,11 @@ function createBordjEttorkRidge(): THREE.Group {
 }
 
 export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
+  const urbanApron = new THREE.Mesh(cityGroundGeo, cityGroundMat);
+  urbanApron.position.set(-37.8, -0.1, 0);
+  urbanApron.receiveShadow = true;
+  container.add(urbanApron);
+
   const wallPalette: ('butter' | 'cream' | 'sand' | 'white')[] = [
     'butter',
     'cream',
