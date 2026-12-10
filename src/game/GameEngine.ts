@@ -4,10 +4,9 @@ import { useGameStore } from '../store/useGameStore';
 import { getZoneAtDistance, terrainHeightAt } from '../world/MostaWorld';
 import { setTextureMaxAnisotropy, textureLibrary } from '../world/ProceduralTextures';
 import { updateWaterTime } from '../world/Salamandre';
-import { onAbdouModelReady } from '../world/AbdouModel';
-import { onTramModelReady } from '../world/TramModel';
+import { isAbdouReady, onAbdouModelReady } from '../world/AbdouModel';
+import { createBlueTram, isTramReady, onTramModelReady } from '../world/TramModel';
 import { SkyDome } from '../world/SkyDome';
-import { createBlueTram } from '../world/TramModel';
 import { audioManager } from './AudioManager';
 import { CameraController, RUN_INTRO_DURATION } from './CameraController';
 import { CoinManager } from './CoinManager';
@@ -190,20 +189,24 @@ export class GameEngine {
 
     this.syncAppearance();
 
-    this.unsubAbdouReady = onAbdouModelReady(() => {
-      if (this.disposed) return;
-      this.needsRender = true;
-      if (!this.isSoftwareGl) {
-        this.renderer.compile(this.scene, this.camera);
-      }
-    });
-    this.unsubTramReady = onTramModelReady(() => {
-      if (this.disposed) return;
-      this.needsRender = true;
-      if (!this.isSoftwareGl) {
-        this.renderer.compile(this.scene, this.camera);
-      }
-    });
+    this.unsubAbdouReady = isAbdouReady()
+      ? () => {}
+      : onAbdouModelReady(() => {
+          if (this.disposed) return;
+          this.needsRender = true;
+          if (!this.isSoftwareGl) {
+            this.renderer.compile(this.scene, this.camera);
+          }
+        });
+    this.unsubTramReady = isTramReady()
+      ? () => {}
+      : onTramModelReady(() => {
+          if (this.disposed) return;
+          this.needsRender = true;
+          if (!this.isSoftwareGl) {
+            this.renderer.compile(this.scene, this.camera);
+          }
+        });
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);

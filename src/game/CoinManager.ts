@@ -159,6 +159,27 @@ function buildCoinNormalTexture(img: HTMLImageElement): THREE.DataTexture {
   return normalTex;
 }
 
+let cachedCoinImage: HTMLImageElement | null = null;
+let coinPreloadPromise: Promise<void> | null = null;
+
+export function preloadCoinAssets(): Promise<void> {
+  if (cachedCoinImage) return Promise.resolve();
+  if (coinPreloadPromise) return coinPreloadPromise;
+
+  coinPreloadPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      cachedCoinImage = img;
+      resolve();
+    };
+    img.onerror = () => resolve();
+    img.src = '/coin.png';
+  });
+
+  return coinPreloadPromise;
+}
+
 export class CoinManager {
   public readonly mesh: THREE.InstancedMesh;
   private coins: CoinItem[] = [];
@@ -188,15 +209,24 @@ export class CoinManager {
       envMapIntensity: 1.4,
     });
 
-    this.coinTexture = new THREE.TextureLoader().load('/coin.png', (tex) => {
-      const img = tex.image as HTMLImageElement | undefined;
-      if (img && img.width > 0 && img.height > 0) {
-        this.engravingNormalMap = buildCoinNormalTexture(img);
-        faceMat.normalMap = this.engravingNormalMap;
-        faceMat.normalScale.set(1.15, 1.15);
-        faceMat.needsUpdate = true;
-      }
-    });
+    if (cachedCoinImage && cachedCoinImage.width > 0 && cachedCoinImage.height > 0) {
+      this.coinTexture = new THREE.Texture(cachedCoinImage);
+      this.coinTexture.needsUpdate = true;
+      this.engravingNormalMap = buildCoinNormalTexture(cachedCoinImage);
+      faceMat.normalMap = this.engravingNormalMap;
+      faceMat.normalScale.set(1.15, 1.15);
+    } else {
+      this.coinTexture = new THREE.TextureLoader().load('/coin.png', (tex) => {
+        const img = tex.image as HTMLImageElement | undefined;
+        if (img && img.width > 0 && img.height > 0) {
+          cachedCoinImage = img;
+          this.engravingNormalMap = buildCoinNormalTexture(img);
+          faceMat.normalMap = this.engravingNormalMap;
+          faceMat.normalScale.set(1.15, 1.15);
+          faceMat.needsUpdate = true;
+        }
+      });
+    }
     this.coinTexture.colorSpace = THREE.SRGBColorSpace;
     this.coinTexture.wrapS = THREE.ClampToEdgeWrapping;
     this.coinTexture.wrapT = THREE.ClampToEdgeWrapping;

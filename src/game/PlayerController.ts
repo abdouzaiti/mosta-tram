@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   AbdouRigInstance,
   createAbdouRig,
+  isAbdouReady,
   onAbdouModelReady,
   preloadAbdouModel,
 } from '../world/AbdouModel';
@@ -105,15 +106,17 @@ export class PlayerController {
     this.root.add(this.bodyRig);
     this.root.add(this.hoverboardGroup);
 
-    preloadAbdouModel();
-    onAbdouModelReady(() => {
-      if (this.charConfig.id === 'abdou') {
-        this.buildCharacterMesh();
-      }
-    });
-
     this.buildCharacterMesh();
     this.buildHoverboardMesh();
+
+    if (!isAbdouReady()) {
+      preloadAbdouModel();
+      onAbdouModelReady(() => {
+        if (this.charConfig.id === 'abdou') {
+          this.buildCharacterMesh();
+        }
+      });
+    }
   }
 
   public setAppearance(characterId: string, boardId: string) {

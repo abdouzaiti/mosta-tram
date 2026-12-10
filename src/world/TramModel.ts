@@ -27,6 +27,10 @@ export function onTramModelReady(cb: () => void): () => void {
   return () => readyListeners.delete(cb);
 }
 
+export function isTramReady(): boolean {
+  return cachedTramPrototype !== null;
+}
+
 export function getTramMetrics(): TramMetrics {
   return cachedTramMetrics;
 }

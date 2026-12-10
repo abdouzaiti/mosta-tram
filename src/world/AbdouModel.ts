@@ -150,24 +150,27 @@ const logoUniforms = {
   uClubLogoReady: { value: 0 },
 };
 
-let logoLoadStarted = false;
+let logoLoadPromise: Promise<void> | null = null;
 
 /**
  * Loads `/mostarunclub.png`, knocks out the white background so only the crisp blue
  * "MOSTA RUN CLUB" print remains, and auto-crops tight to the lettering bounds.
  */
-function ensureClubLogoLoaded() {
-  if (logoLoadStarted) return;
-  logoLoadStarted = true;
+function ensureClubLogoLoaded(): Promise<void> {
+  if (logoLoadPromise) return logoLoadPromise;
 
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    const tmp = document.createElement('canvas');
-    tmp.width = img.naturalWidth || img.width;
-    tmp.height = img.naturalHeight || img.height;
-    const tCtx = tmp.getContext('2d');
-    if (!tCtx || tmp.width === 0 || tmp.height === 0) return;
+  logoLoadPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const tmp = document.createElement('canvas');
+      tmp.width = img.naturalWidth || img.width;
+      tmp.height = img.naturalHeight || img.height;
+      const tCtx = tmp.getContext('2d');
+      if (!tCtx || tmp.width === 0 || tmp.height === 0) {
+        resolve();
+        return;
+      }
 
     tCtx.drawImage(img, 0, 0);
     const imgData = tCtx.getImageData(0, 0, tmp.width, tmp.height);
@@ -241,8 +244,13 @@ function ensureClubLogoLoaded() {
 
     logoUniforms.uClubLogoMap.value = tex;
     logoUniforms.uClubLogoReady.value = 1;
+    resolve();
   };
+  img.onerror = () => resolve();
   img.src = '/mostarunclub.png';
+  });
+
+  return logoLoadPromise;
 }
 
 function applyTshirtClubPrints(mat: THREE.Material) {
@@ -340,11 +348,11 @@ export function onAbdouModelReady(cb: () => void): () => void {
 }
 
 export function preloadAbdouModel(): Promise<boolean> {
-  ensureClubLogoLoaded();
-  if (cachedAbdou) return Promise.resolve(true);
+  const logoReady = ensureClubLogoLoaded();
+  if (cachedAbdou) return logoReady.then(() => true);
   if (loadPromise) return loadPromise;
 
-  loadPromise = new Promise((resolve) => {
+  const glbPromise = new Promise<CachedAbdouAsset | null>((resolve) => {
     const loader = new GLTFLoader();
     loader.load(
       '/models/abdou.glb',
@@ -359,7 +367,7 @@ export function preloadAbdouModel(): Promise<boolean> {
         });
 
         if (!sourceMesh) {
-          resolve(false);
+          resolve(null);
           return;
         }
 
@@ -395,18 +403,22 @@ export function preloadAbdouModel(): Promise<boolean> {
           }
         }
 
-        cachedAbdou = {
+        resolve({
           geometry: geo,
           material: origMat,
-        };
-
-        readyListeners.forEach((cb) => cb());
-        readyListeners.clear();
-        resolve(true);
+        });
       },
       undefined,
-      () => resolve(false)
+      () => resolve(null)
     );
+  });
+
+  loadPromise = Promise.all([glbPromise, logoReady]).then(([asset]) => {
+    if (!asset) return false;
+    cachedAbdou = asset;
+    readyListeners.forEach((cb) => cb());
+    readyListeners.clear();
+    return true;
   });
 
   return loadPromise;
