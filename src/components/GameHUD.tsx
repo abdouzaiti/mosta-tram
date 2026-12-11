@@ -17,9 +17,9 @@ interface GameHUDProps {
 
 const POWER_LABELS: Record<PowerUpType, { label: string; color: string }> = {
   magnet: { label: 'Magnet', color: 'bg-rose-500' },
-  shield: { label: 'Shield', color: 'bg-sky-400' },
-  boost: { label: 'Turbo Rush', color: 'bg-amber-400' },
-  multiplier: { label: '2x Score', color: 'bg-emerald-400' },
+  shield: { label: 'Izem Mojito', color: 'bg-emerald-400' },
+  boost: { label: 'Izem Bayda', color: 'bg-sky-400' },
+  multiplier: { label: 'Izem Kahla (2x)', color: 'bg-amber-400' },
   hoverboard: { label: 'Hoverboard', color: 'bg-violet-400' },
 };
 
@@ -28,11 +28,11 @@ function PowerIcon({ type }: { type: PowerUpType }) {
     case 'magnet':
       return <Magnet className="w-4 h-4 text-rose-400" />;
     case 'shield':
-      return <Shield className="w-4 h-4 text-sky-400" />;
+      return <Shield className="w-4 h-4 text-emerald-400" />;
     case 'boost':
-      return <Zap className="w-4 h-4 text-amber-400" />;
+      return <Zap className="w-4 h-4 text-sky-400" />;
     case 'multiplier':
-      return <Sparkles className="w-4 h-4 text-emerald-400" />;
+      return <Sparkles className="w-4 h-4 text-amber-400" />;
     case 'hoverboard':
       return <Zap className="w-4 h-4 text-violet-400" />;
   }
@@ -63,8 +63,8 @@ export function GameHUD({ onActivateHoverboard }: GameHUDProps) {
               {score.toLocaleString()}
             </span>
             {multiplier > 1 && (
-              <span className="text-[11px] sm:text-xs font-bold text-emerald-400">
-                {multiplier}x
+              <span className="text-[11px] sm:text-xs font-bold text-amber-300 bg-amber-500/20 border border-amber-500/30 px-1.5 py-0.5 rounded">
+                {multiplier}x Izem Kahla
               </span>
             )}
           </div>

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LANE_POSITIONS, PowerUpType } from './GameState';
 import { ObstacleKind } from './ObstacleManager';
 import { roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
+import { createIzemCanMesh } from '../world/IzemCanModel';
 
 export interface ActivePowerUpPickup {
   type: PowerUpType;
@@ -13,17 +14,17 @@ export interface ActivePowerUpPickup {
 
 const COLORS: Record<PowerUpType, number> = {
   magnet: 0xf43f5e,
-  shield: 0x0ea5e9,
-  boost: 0xf59e0b,
-  multiplier: 0x10b981,
+  shield: 0x10b981, // Izem Mojito
+  boost: 0x38bdf8,  // Izem Bayda
+  multiplier: 0xf59e0b, // Izem Kahla
   hoverboard: 0x8b5cf6,
 };
 
 interface SharedPowerUpAssets {
   haloGeo: THREE.TorusGeometry;
-  geos: Record<PowerUpType, THREE.BufferGeometry>;
-  coreMats: Record<PowerUpType, THREE.MeshStandardMaterial>;
-  ringMats: Record<PowerUpType, THREE.MeshStandardMaterial>;
+  geos: Partial<Record<PowerUpType, THREE.BufferGeometry>>;
+  coreMats: Partial<Record<PowerUpType, THREE.MeshStandardMaterial>>;
+  ringMats: Partial<Record<PowerUpType, THREE.MeshStandardMaterial>>;
 }
 
 let sharedAssets: SharedPowerUpAssets | null = null;
@@ -31,16 +32,13 @@ let sharedAssets: SharedPowerUpAssets | null = null;
 function getSharedPowerUpAssets(): SharedPowerUpAssets {
   if (sharedAssets) return sharedAssets;
 
-  const geos: Record<PowerUpType, THREE.BufferGeometry> = {
+  const geos: Partial<Record<PowerUpType, THREE.BufferGeometry>> = {
     magnet: new THREE.TorusGeometry(0.42, 0.12, 8, 16, Math.PI),
-    shield: new THREE.OctahedronGeometry(0.48, 0),
-    boost: new THREE.ConeGeometry(0.36, 0.9, 6),
-    multiplier: new THREE.DodecahedronGeometry(0.45, 0),
     hoverboard: new THREE.BoxGeometry(0.4, 0.1, 0.95),
   };
 
-  const coreMats = {} as Record<PowerUpType, THREE.MeshStandardMaterial>;
-  const ringMats = {} as Record<PowerUpType, THREE.MeshStandardMaterial>;
+  const coreMats: Partial<Record<PowerUpType, THREE.MeshStandardMaterial>> = {};
+  const ringMats: Partial<Record<PowerUpType, THREE.MeshStandardMaterial>> = {};
   (Object.keys(COLORS) as PowerUpType[]).forEach((t) => {
     const color = COLORS[t];
     coreMats[t] = new THREE.MeshStandardMaterial({
@@ -68,13 +66,20 @@ function getSharedPowerUpAssets(): SharedPowerUpAssets {
 }
 
 function createPowerUpMesh(type: PowerUpType): THREE.Group {
+  if (type === 'boost' || type === 'shield' || type === 'multiplier') {
+    return createIzemCanMesh(type);
+  }
+
   const assets = getSharedPowerUpAssets();
   const g = new THREE.Group();
-  const core = new THREE.Mesh(assets.geos[type], assets.coreMats[type]);
+  const geo = assets.geos[type] || new THREE.SphereGeometry(0.4, 12, 12);
+  const coreMat = assets.coreMats[type] || new THREE.MeshStandardMaterial();
+  const core = new THREE.Mesh(geo, coreMat);
   if (type === 'hoverboard') {
     core.rotation.z = 0.25;
   }
-  const halo = new THREE.Mesh(assets.haloGeo, assets.ringMats[type]);
+  const ringMat = assets.ringMats[type] || new THREE.MeshStandardMaterial();
+  const halo = new THREE.Mesh(assets.haloGeo, ringMat);
   g.add(core, halo);
   return g;
 }

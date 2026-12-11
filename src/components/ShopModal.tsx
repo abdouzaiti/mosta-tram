@@ -30,9 +30,9 @@ export function ShopModal() {
     desc: string;
   }[] = [
     { key: 'magnet', name: 'Coin Magnet', desc: 'Pulls nearby Mosta coins automatically' },
-    { key: 'shield', name: 'Tram Shield', desc: 'Absorbs one obstacle collision' },
-    { key: 'boost', name: 'Turbo Rush', desc: 'High-speed invincible sprint forward' },
-    { key: 'multiplier', name: '2x Multiplier', desc: 'Doubles score earned per meter & coin' },
+    { key: 'shield', name: 'Izem Mojito', desc: 'Energy drink that absorbs one obstacle collision' },
+    { key: 'boost', name: 'Izem Bayda', desc: 'High-speed invincible sprint powered by Izem White' },
+    { key: 'multiplier', name: 'Izem Kahla (2x)', desc: 'Doubles score earned per meter & coin with Izem Black' },
   ];
 
   return (

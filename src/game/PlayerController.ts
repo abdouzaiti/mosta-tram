@@ -590,8 +590,8 @@ export class PlayerController {
     if (this.shieldMesh.visible) {
       this.shieldMesh.rotation.y += dt * 1.8;
       const mat = this.shieldMesh.material as THREE.MeshStandardMaterial;
-      mat.color.setHex(this.hasBoost ? 0xf59e0b : 0x38bdf8);
-      mat.emissive.setHex(this.hasBoost ? 0xd97706 : 0x0284c7);
+      mat.color.setHex(this.hasBoost ? 0x38bdf8 : 0x10b981);
+      mat.emissive.setHex(this.hasBoost ? 0x0284c7 : 0x059669);
     }
     if (this.magnetRing.visible) {
       this.magnetRing.rotation.z = Math.sin(elapsed * 8) * 0.25;
