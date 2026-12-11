@@ -35,7 +35,7 @@ export function preloadAllGameAssets(): Promise<void> {
   ]);
 
   const timeout = new Promise<void>((resolve) => {
-    setTimeout(resolve, 3000);
+    setTimeout(resolve, 6000);
   });
 
   preloadPromise = Promise.race([loadAll, timeout])

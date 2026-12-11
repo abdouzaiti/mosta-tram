@@ -11,6 +11,7 @@ import {
 } from './MostaWorld';
 import { safeRoundRect, textureLibrary } from './ProceduralTextures';
 import { createSalamandreEntryPlaque } from './SalamandreLandmark';
+import { createParkedTipo } from './TipoModel';
 
 // --- Cached procedural textures & materials ---
 let greyPaverTex: THREE.CanvasTexture | null = null;
@@ -985,18 +986,18 @@ export function buildCornicheRoadScenery(container: THREE.Group, segIndex: numbe
     placeOnCornicheCurve(bin, -15.85, 0.21, -2.5, segCenterZ, centerCurveX, centerTerrainY);
     container.add(bin);
 
-    // 3 Parked coastal cars inside bays
+    // Parked Fiat Tipo GLB cars inside mini parking bays
     const carConfigs = [
-      { color: 0xfacc15, latX: -12.4, bz: -7.5, rot: 0.25 }, // Algerian yellow taxi
-      { color: 0xe2e8f0, latX: -12.6, bz: -1.5, rot: 0.22 }, // White/silver hatchback
-      { color: 0x3b82f6, latX: -12.5, bz: 6.5, rot: -0.18 }, // Ocean blue hatchback
+      { latX: -12.4, bz: -7.5, rot: 0.25 },
+      { latX: -12.6, bz: -1.5, rot: 0.22 },
+      { latX: -12.5, bz: 6.5, rot: -0.18 },
     ];
     carConfigs.forEach((cfg) => {
-      const car = getParkedCarProto(cfg.color);
+      const car = createParkedTipo();
       placeOnCornicheCurve(
         car,
         cfg.latX,
-        0.17,
+        0.16,
         cfg.bz,
         segCenterZ,
         centerCurveX,

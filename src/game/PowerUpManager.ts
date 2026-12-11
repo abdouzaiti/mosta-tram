@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LANE_POSITIONS, PowerUpType } from './GameState';
 import { ObstacleKind } from './ObstacleManager';
-import { roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
+import { roadCenterXAt, roadCurveSlopeAt, terrainHeightAt } from '../world/MostaWorld';
 import { createIzemCanMesh } from '../world/IzemCanModel';
 
 export interface ActivePowerUpPickup {
@@ -88,13 +88,36 @@ export class PowerUpManager {
   public readonly container = new THREE.Group();
   private pickups: ActivePowerUpPickup[] = [];
   private pools = new Map<PowerUpType, THREE.Group[]>();
-  private nextSpawnZ = -110;
+  private nextSpawnZ = -42;
+  private typeQueue: PowerUpType[] = [];
 
   constructor() {
     // Pre-warm 1 mesh per power-up type so first spawn has zero shader hitch
     (Object.keys(COLORS) as PowerUpType[]).forEach((type) => {
       this.pools.set(type, [createPowerUpMesh(type)]);
     });
+  }
+
+  private nextPowerUpType(): PowerUpType {
+    if (this.typeQueue.length === 0) {
+      const bag: PowerUpType[] = [
+        'boost',
+        'shield',
+        'multiplier',
+        'magnet',
+        'boost',
+        'shield',
+        'multiplier',
+        'magnet',
+        'hoverboard',
+      ];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      this.typeQueue = bag;
+    }
+    return this.typeQueue.pop()!;
   }
 
   private acquireMesh(type: PowerUpType): THREE.Group {
@@ -123,26 +146,32 @@ export class PowerUpManager {
       this.releaseMesh(p.type, p.mesh);
     }
     this.pickups = [];
-    this.nextSpawnZ = -95;
+    this.nextSpawnZ = -42;
+    this.typeQueue = [];
   }
 
   public trySpawnNearRow(rowZ: number, occupiedLanes: Map<number, ObstacleKind>) {
     if (rowZ > this.nextSpawnZ) return;
 
     const openLanes = [0, 1, 2].filter((l) => !occupiedLanes.has(l));
-    if (openLanes.length === 0) return;
-
-    const lane = openLanes[Math.floor(Math.random() * openLanes.length)];
-    const types: PowerUpType[] = ['magnet', 'shield', 'boost', 'multiplier', 'hoverboard'];
-    const type = types[Math.floor(Math.random() * types.length)];
+    const lane =
+      openLanes.length > 0
+        ? openLanes[Math.floor(Math.random() * openLanes.length)]
+        : Math.floor(Math.random() * 3);
+    const type = this.nextPowerUpType();
 
     const mesh = this.acquireMesh(type);
-    const z = rowZ - 12;
-    mesh.position.set(roadCenterXAt(z) + LANE_POSITIONS[lane], terrainHeightAt(z) + 1.25, z);
+    const z = rowZ - 14;
+    const yaw = -Math.atan(roadCurveSlopeAt(z));
+    mesh.position.set(
+      roadCenterXAt(z) + LANE_POSITIONS[lane] * Math.cos(yaw),
+      terrainHeightAt(z) + 1.2,
+      z
+    );
     this.container.add(mesh);
     this.pickups.push({ type, lane, z, active: true, mesh });
 
-    this.nextSpawnZ = rowZ - (105 + Math.random() * 75);
+    this.nextSpawnZ = rowZ - (46 + Math.random() * 26);
   }
 
   public update(
@@ -163,10 +192,11 @@ export class PowerUpManager {
         continue;
       }
 
-      const py = terrainHeightAt(p.z) + 1.2 + Math.sin(elapsed * 4.5 + p.z) * 0.22;
+      const py = terrainHeightAt(p.z) + 1.2 + Math.sin(elapsed * 4.5 + p.z) * 0.2;
       const localX = LANE_POSITIONS[p.lane];
-      p.mesh.position.set(roadCenterXAt(p.z) + localX, py, p.z);
-      p.mesh.rotation.y += dt * 2.6;
+      const yaw = -Math.atan(roadCurveSlopeAt(p.z));
+      p.mesh.position.set(roadCenterXAt(p.z) + localX * Math.cos(yaw), py, p.z);
+      p.mesh.rotation.y += dt * 2.4;
 
       const dx = playerX - localX;
       const dy = playerWorldY - py;

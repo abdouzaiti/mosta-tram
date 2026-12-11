@@ -47,14 +47,28 @@ export const IZEM_CONFIG: Record<IzemCanType, IzemMeta> = {
   },
 };
 
+const isMobileDevice =
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
 const cachedPrototypes: Partial<Record<IzemCanType, THREE.Group>> = {};
 let preloadPromise: Promise<boolean> | null = null;
-const readyListeners: Set<() => void> = new Set();
+const typeListeners: Record<IzemCanType, Set<() => void>> = {
+  magnet: new Set(),
+  boost: new Set(),
+  shield: new Set(),
+  multiplier: new Set(),
+};
 
-export function onIzemModelReady(callback: () => void): () => void {
-  readyListeners.add(callback);
+export function onIzemTypeReady(type: IzemCanType, callback: () => void): () => void {
+  if (cachedPrototypes[type]) {
+    callback();
+    return () => {};
+  }
+  typeListeners[type].add(callback);
   return () => {
-    readyListeners.delete(callback);
+    typeListeners[type].delete(callback);
   };
 }
 
@@ -68,11 +82,38 @@ export function isIzemReady(type?: IzemCanType): boolean {
   );
 }
 
+function optimizeTextureForDevice(tex: THREE.Texture | null | undefined, maxDim: number) {
+  if (!tex || !tex.image) return;
+  const img = tex.image as { width?: number; height?: number };
+  const w = img.width || 0;
+  const h = img.height || 0;
+  if (w <= maxDim && h <= maxDim) return;
+
+  try {
+    const scale = maxDim / Math.max(w, h);
+    const nw = Math.max(64, Math.round(w * scale));
+    const nh = Math.max(64, Math.round(h * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = nw;
+    canvas.height = nh;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(tex.image as CanvasImageSource, 0, 0, nw, nh);
+      if (typeof ImageBitmap !== 'undefined' && tex.image instanceof ImageBitmap) {
+        tex.image.close();
+      }
+      tex.image = canvas;
+      tex.needsUpdate = true;
+    }
+  } catch {
+    // Keep original texture if resize fails
+  }
+}
+
 /**
  * Normalizes an Izem energy drink can model:
- * Centers the geometry around Y = 0 (origin at waist),
- * sets proper collectible scale (~1.1m height),
- * and tunes PBR metallic/roughness for Mediterranean sun reflection.
+ * Centers the geometry around Y = 0, sets crisp collectible scale (~1.3m height),
+ * and optimizes embedded textures for smooth WebGL playback.
  */
 function normalizeIzemCan(rawScene: THREE.Group, type: IzemCanType): THREE.Group {
   const wrapper = new THREE.Group();
@@ -82,20 +123,19 @@ function normalizeIzemCan(rawScene: THREE.Group, type: IzemCanType): THREE.Group
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
 
-  // Center horizontally and vertically
   rawScene.position.x -= center.x;
   rawScene.position.y -= center.y;
   rawScene.position.z -= center.z;
 
   wrapper.add(rawScene);
 
-  // Scale can to standard collectible height of 1.1m
-  const targetHeight = 1.1;
+  // Prominent collectible scale (~1.3m tall)
+  const targetHeight = 1.3;
   const currentHeight = Math.max(size.y, 0.1);
   const scale = targetHeight / currentHeight;
   wrapper.scale.setScalar(scale);
 
-  // Enhance materials for Mediterranean sunlight and reflections
+  const maxTexSize = isMobileDevice ? 512 : 1024;
   wrapper.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
@@ -105,9 +145,10 @@ function normalizeIzemCan(rawScene: THREE.Group, type: IzemCanType): THREE.Group
       for (const m of mats) {
         if (m && 'roughness' in m) {
           const std = m as THREE.MeshStandardMaterial;
-          std.roughness = 0.32;
-          std.metalness = 0.28;
-          std.envMapIntensity = 1.35;
+          std.roughness = 0.28;
+          std.metalness = 0.25;
+          std.envMapIntensity = 1.4;
+          optimizeTextureForDevice(std.map, maxTexSize);
         }
       }
     }
@@ -117,43 +158,49 @@ function normalizeIzemCan(rawScene: THREE.Group, type: IzemCanType): THREE.Group
 }
 
 /**
- * Creates a procedural fallback can cylinder with matching colors while GLB is loading
+ * Procedural fallback can shown briefly while GLB downloads
  */
 function createFallbackCan(type: IzemCanType): THREE.Group {
   const g = new THREE.Group();
   const cfg = IZEM_CONFIG[type];
 
-  // Aluminum body
-  const bodyGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.95, 24);
+  const bodyColor =
+    type === 'magnet'
+      ? 0xdc2626
+      : type === 'boost'
+      ? 0xf8fafc
+      : type === 'shield'
+      ? 0x10b981
+      : 0x18181b;
+
+  const bodyGeo = new THREE.CylinderGeometry(0.24, 0.24, 1.15, 24);
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: type === 'magnet' ? 0xef4444 : type === 'boost' ? 0xf8fafc : type === 'shield' ? 0x10b981 : 0x18181b,
-    metalness: 0.6,
+    color: bodyColor,
+    metalness: 0.55,
     roughness: 0.25,
     emissive: cfg.auraColor,
-    emissiveIntensity: 0.3,
+    emissiveIntensity: 0.25,
   });
   const body = new THREE.Mesh(bodyGeo, bodyMat);
 
-  // Top aluminum rim
-  const rimGeo = new THREE.CylinderGeometry(0.18, 0.205, 0.06, 24);
+  const rimGeo = new THREE.CylinderGeometry(0.21, 0.245, 0.08, 24);
   const rimMat = new THREE.MeshStandardMaterial({
     color: 0xe2e8f0,
     metalness: 0.9,
     roughness: 0.15,
   });
   const topRim = new THREE.Mesh(rimGeo, rimMat);
-  topRim.position.y = 0.48;
+  topRim.position.y = 0.58;
 
-  // Bottom aluminum rim
   const botRim = new THREE.Mesh(rimGeo, rimMat);
-  botRim.position.y = -0.48;
+  botRim.position.y = -0.58;
 
   g.add(body, topRim, botRim);
   return g;
 }
 
 /**
- * Preloads all 4 Izem cans in parallel:
+ * Preloads all 4 Izem cans in parallel, notifying listeners immediately as each individual can completes:
  * - izemrouge.glb (Izem Hamra -> Magnet)
  * - izemblanche.glb (Izem Bayda -> Boost)
  * - izemmojito.glb (Izem Mojito -> Shield)
@@ -174,13 +221,18 @@ export function preloadIzemModels(): Promise<boolean> {
         (gltf) => {
           const normalized = normalizeIzemCan(gltf.scene, type);
           cachedPrototypes[type] = normalized;
+          typeListeners[type].forEach((fn) => {
+            try {
+              fn();
+            } catch {
+              // ignore
+            }
+          });
+          typeListeners[type].clear();
           resolve(true);
         },
         undefined,
-        () => {
-          // If network error, keep fallback
-          resolve(false);
-        }
+        () => resolve(false)
       );
     });
   };
@@ -190,57 +242,32 @@ export function preloadIzemModels(): Promise<boolean> {
     loadOne('boost'),
     loadOne('shield'),
     loadOne('multiplier'),
-  ]).then((results) => {
-    const allOk = results.some(Boolean);
-    if (allOk) {
-      readyListeners.forEach((fn) => {
-        try {
-          fn();
-        } catch {
-          // ignore
-        }
-      });
-    }
-    return allOk;
-  });
+  ]).then((results) => results.some(Boolean));
 
   return preloadPromise;
 }
 
 /**
- * Creates an Izem Energy Can pickup mesh with surrounding energy halo and glow
+ * Creates an Izem Energy Can pickup mesh with subtle surrounding halo underneath
  */
 export function createIzemCanMesh(type: IzemCanType): THREE.Group {
   const root = new THREE.Group();
   root.name = `izem_pickup_${type}`;
   const cfg = IZEM_CONFIG[type];
 
-  // Rotating energy ring around waist
-  const haloGeo = new THREE.TorusGeometry(0.55, 0.035, 8, 24);
+  // Subtle glowing halo ring beneath the can so the can label stays 100% unobstructed
+  const haloGeo = new THREE.TorusGeometry(0.54, 0.032, 8, 24);
   const haloMat = new THREE.MeshStandardMaterial({
     color: cfg.auraColor,
     emissive: cfg.auraColor,
-    emissiveIntensity: 0.9,
+    emissiveIntensity: 0.95,
     roughness: 0.1,
     metalness: 0.5,
   });
   const halo = new THREE.Mesh(haloGeo, haloMat);
   halo.rotation.x = Math.PI / 2;
+  halo.position.y = -0.68;
   root.add(halo);
-
-  // Ground beacon disc underneath
-  const discGeo = new THREE.RingGeometry(0.1, 0.48, 20);
-  const discMat = new THREE.MeshBasicMaterial({
-    color: cfg.auraColor,
-    transparent: true,
-    opacity: 0.45,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const disc = new THREE.Mesh(discGeo, discMat);
-  disc.rotation.x = -Math.PI / 2;
-  disc.position.y = -0.52;
-  root.add(disc);
 
   // Model container
   const modelContainer = new THREE.Group();
@@ -262,9 +289,8 @@ export function createIzemCanMesh(type: IzemCanType): THREE.Group {
   applyModel();
 
   if (!cachedPrototypes[type]) {
-    onIzemModelReady(() => {
-      applyModel();
-    });
+    onIzemTypeReady(type, applyModel);
+    preloadIzemModels();
   }
 
   return root;

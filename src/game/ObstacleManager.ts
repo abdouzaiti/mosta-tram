@@ -10,6 +10,7 @@ import {
   terrainSlopeAt,
 } from '../world/MostaWorld';
 import { createBlueTram, getTramMetrics, onTramModelReady } from '../world/TramModel';
+import { createParkedTipo } from '../world/TipoModel';
 
 export type ObstacleKind =
   | 'tram_static'
@@ -125,75 +126,10 @@ function buildHighSignProto(): THREE.Group {
 
 function buildDeliveryVanProto(): THREE.Group {
   const g = new THREE.Group();
-
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.34, 4.45), obsMats.vanTrim);
-  chassis.position.set(0, 0.38, 0.15);
-  g.add(chassis);
-
-  const cargo = new THREE.Mesh(new THREE.BoxGeometry(1.94, 1.68, 3.05), obsMats.vanBody);
-  cargo.position.set(0, 1.32, -0.55);
-  cargo.castShadow = true;
-  cargo.receiveShadow = true;
-  g.add(cargo);
-
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.97, 0.28, 3.07), obsMats.vanAccent);
-  stripe.position.set(0, 0.86, -0.55);
-  g.add(stripe);
-
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.36, 1.25), obsMats.vanBody);
-  cab.position.set(0, 1.16, 1.56);
-  cab.castShadow = true;
-  g.add(cab);
-
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.56, 0.68), obsMats.vanBody);
-  hood.position.set(0, 0.78, 2.04);
-  hood.rotation.x = 0.16;
-  hood.castShadow = true;
-  g.add(hood);
-
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.72, 0.12), obsMats.vanGlass);
-  windshield.position.set(0, 1.44, 1.98);
-  windshield.rotation.x = -0.32;
-  g.add(windshield);
-
-  const sideWin = new THREE.Mesh(new THREE.BoxGeometry(1.91, 0.58, 0.85), obsMats.vanGlass);
-  sideWin.position.set(0, 1.42, 1.42);
-  g.add(sideWin);
-
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.32, 0.12), obsMats.vanTrim);
-  grille.position.set(0, 0.62, 2.34);
-  g.add(grille);
-
-  [-0.7, 0.7].forEach((hx) => {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.1), obsMats.headlight);
-    hl.position.set(hx, 0.66, 2.34);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.36, 0.08), obsMats.taillight);
-    tl.position.set(hx * 1.15, 0.92, -2.08);
-    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.12), obsMats.vanTrim);
-    mirror.position.set(hx * 1.48, 1.28, 1.72);
-    g.add(hl, tl, mirror);
-  });
-
-  const rack = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.09, 2.4), obsMats.vanTrim);
-  rack.position.set(0, 2.21, -0.55);
-  g.add(rack);
-
-  [
-    [-0.95, 1.48],
-    [0.95, 1.48],
-    [-0.95, -1.22],
-    [0.95, -1.22],
-  ].forEach(([wx, wz]) => {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.25, 14), obsMats.tire);
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(wx, 0.37, wz);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.27, 10), obsMats.rim);
-    rim.rotation.z = Math.PI / 2;
-    rim.position.set(wx, 0.37, wz);
-    g.add(wheel, rim);
-  });
-
-  return bakeAndMergeGroup(g);
+  const car = createParkedTipo();
+  car.rotation.y = Math.PI; // Face player / camera (+Z)
+  g.add(car);
+  return g;
 }
 
 function buildConesProto(): THREE.Group {
@@ -217,6 +153,7 @@ export class ObstacleManager {
   private pools = new Map<ObstacleKind, THREE.Group[]>();
   private nextId = 1;
   private spawnCursorZ = -58;
+  private hasSpawnedEarlyTipo = false;
   private lastSpawnedRoundabout1Cycle = -1;
   private lastSpawnedRoundabout2Cycle = -1;
   private unsubTramReady: () => void;
@@ -254,12 +191,11 @@ export class ObstacleManager {
     }
   }
 
-  private getProto(kind: 'low_barrier' | 'high_sign' | 'delivery_van' | 'cones'): THREE.Group {
+  private getProto(kind: 'low_barrier' | 'high_sign' | 'cones'): THREE.Group {
     let proto = protoCache.get(kind);
     if (!proto) {
       if (kind === 'low_barrier') proto = buildLowBarrierProto();
       else if (kind === 'high_sign') proto = buildHighSignProto();
-      else if (kind === 'delivery_van') proto = buildDeliveryVanProto();
       else proto = buildConesProto();
       protoCache.set(kind, proto);
     }
@@ -274,9 +210,10 @@ export class ObstacleManager {
         return createBlueTram({ withRamp: true }).group;
       case 'tram_moving':
         return createBlueTram({ withRamp: false }).group;
+      case 'delivery_van':
+        return buildDeliveryVanProto();
       case 'low_barrier':
       case 'high_sign':
-      case 'delivery_van':
       case 'cones':
         return this.getProto(kind);
       case 'rondpoint':
@@ -304,6 +241,7 @@ export class ObstacleManager {
     }
     this.active = [];
     this.spawnCursorZ = startZ;
+    this.hasSpawnedEarlyTipo = false;
     this.lastSpawnedRoundabout1Cycle = -1;
     this.lastSpawnedRoundabout2Cycle = -1;
   }
@@ -488,7 +426,13 @@ export class ObstacleManager {
       const rowMap = new Map<number, ObstacleKind>();
       const patternRoll = Math.random();
 
-      if (allowTrams && patternRoll < 0.24) {
+      if (!this.hasSpawnedEarlyTipo) {
+        // Guarantee an iconic oncoming Fiat Tipo right at the start of the main road
+        this.hasSpawnedEarlyTipo = true;
+        const tipoLane = 1; // Center lane or side lane
+        this.spawnObstacle('delivery_van', tipoLane, this.spawnCursorZ);
+        rowMap.set(tipoLane, 'delivery_van');
+      } else if (allowTrams && patternRoll < 0.22) {
         // Signature Blue Tram showcase row (1 moving or static/ramp tram + optional passable obstacle)
         const tramLane = Math.floor(Math.random() * 3);
         const wantsMoving = Math.random() < 0.42;
@@ -510,24 +454,24 @@ export class ObstacleManager {
           this.spawnObstacle(secondKind, secondLane, this.spawnCursorZ + 2);
           rowMap.set(secondLane, secondKind);
         }
-      } else if (patternRoll < 0.55) {
+      } else if (patternRoll < 0.58) {
         // Two-lane urban obstacle row (at least 1 lane completely open)
         const openLane = Math.floor(Math.random() * 3);
         for (let l = 0; l < 3; l++) {
           if (l === openLane) continue;
           const r = Math.random();
           const kind: ObstacleKind =
-            r < 0.34
+            r < 0.28
               ? 'low_barrier'
-              : r < 0.64
+              : r < 0.54
               ? 'high_sign'
-              : r < 0.84
+              : r < 0.88
               ? 'delivery_van'
               : 'cones';
           this.spawnObstacle(kind, l, this.spawnCursorZ);
           rowMap.set(l, kind);
         }
-      } else if (patternRoll < 0.8) {
+      } else if (patternRoll < 0.76) {
         // Three-lane jump/slide hurdle row (EVERY lane is passable via jump or slide!)
         for (let l = 0; l < 3; l++) {
           const kind: ObstacleKind = Math.random() < 0.55 ? 'low_barrier' : 'high_sign';
@@ -535,9 +479,9 @@ export class ObstacleManager {
           rowMap.set(l, kind);
         }
       } else {
-        // Single delivery van or cones + wide coin run
+        // Single oncoming Fiat Tipo or cones + wide coin run
         const lane = Math.floor(Math.random() * 3);
-        const kind: ObstacleKind = Math.random() < 0.55 ? 'delivery_van' : 'cones';
+        const kind: ObstacleKind = Math.random() < 0.75 ? 'delivery_van' : 'cones';
         this.spawnObstacle(kind, lane, this.spawnCursorZ);
         rowMap.set(lane, kind);
       }
