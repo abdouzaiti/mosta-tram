@@ -66,7 +66,7 @@ function getSharedPowerUpAssets(): SharedPowerUpAssets {
 }
 
 function createPowerUpMesh(type: PowerUpType): THREE.Group {
-  if (type === 'boost' || type === 'shield' || type === 'multiplier') {
+  if (type === 'magnet' || type === 'boost' || type === 'shield' || type === 'multiplier') {
     return createIzemCanMesh(type);
   }
 

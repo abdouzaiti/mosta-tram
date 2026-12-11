@@ -29,7 +29,7 @@ export function ShopModal() {
     name: string;
     desc: string;
   }[] = [
-    { key: 'magnet', name: 'Coin Magnet', desc: 'Pulls nearby Mosta coins automatically' },
+    { key: 'magnet', name: 'Izem Hamra', desc: 'Pulls nearby Mosta coins automatically with Izem Red' },
     { key: 'shield', name: 'Izem Mojito', desc: 'Energy drink that absorbs one obstacle collision' },
     { key: 'boost', name: 'Izem Bayda', desc: 'High-speed invincible sprint powered by Izem White' },
     { key: 'multiplier', name: 'Izem Kahla (2x)', desc: 'Doubles score earned per meter & coin with Izem Black' },

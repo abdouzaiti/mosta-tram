@@ -16,7 +16,7 @@ interface GameHUDProps {
 }
 
 const POWER_LABELS: Record<PowerUpType, { label: string; color: string }> = {
-  magnet: { label: 'Magnet', color: 'bg-rose-500' },
+  magnet: { label: 'Izem Hamra', color: 'bg-red-500' },
   shield: { label: 'Izem Mojito', color: 'bg-emerald-400' },
   boost: { label: 'Izem Bayda', color: 'bg-sky-400' },
   multiplier: { label: 'Izem Kahla (2x)', color: 'bg-amber-400' },
@@ -26,7 +26,7 @@ const POWER_LABELS: Record<PowerUpType, { label: string; color: string }> = {
 function PowerIcon({ type }: { type: PowerUpType }) {
   switch (type) {
     case 'magnet':
-      return <Magnet className="w-4 h-4 text-rose-400" />;
+      return <Magnet className="w-4 h-4 text-red-400" />;
     case 'shield':
       return <Shield className="w-4 h-4 text-emerald-400" />;
     case 'boost':

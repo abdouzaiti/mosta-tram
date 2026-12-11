@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-export type IzemCanType = 'boost' | 'shield' | 'multiplier';
+export type IzemCanType = 'magnet' | 'boost' | 'shield' | 'multiplier';
 
 export interface IzemMeta {
   name: string;
@@ -13,6 +13,14 @@ export interface IzemMeta {
 }
 
 export const IZEM_CONFIG: Record<IzemCanType, IzemMeta> = {
+  magnet: {
+    name: 'Izem Hamra',
+    arabicName: 'إيزم حمراء',
+    glbPath: '/models/izemrouge.glb',
+    auraColor: 0xef4444,
+    emissiveColor: 0xdc2626,
+    badgeBg: 'bg-red-500',
+  },
   boost: {
     name: 'Izem Bayda',
     arabicName: 'إيزم بيضاء',
@@ -53,6 +61,7 @@ export function onIzemModelReady(callback: () => void): () => void {
 export function isIzemReady(type?: IzemCanType): boolean {
   if (type) return !!cachedPrototypes[type];
   return (
+    !!cachedPrototypes.magnet &&
     !!cachedPrototypes.boost &&
     !!cachedPrototypes.shield &&
     !!cachedPrototypes.multiplier
@@ -117,7 +126,7 @@ function createFallbackCan(type: IzemCanType): THREE.Group {
   // Aluminum body
   const bodyGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.95, 24);
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: type === 'boost' ? 0xf8fafc : type === 'shield' ? 0x10b981 : 0x18181b,
+    color: type === 'magnet' ? 0xef4444 : type === 'boost' ? 0xf8fafc : type === 'shield' ? 0x10b981 : 0x18181b,
     metalness: 0.6,
     roughness: 0.25,
     emissive: cfg.auraColor,
@@ -144,7 +153,8 @@ function createFallbackCan(type: IzemCanType): THREE.Group {
 }
 
 /**
- * Preloads all 3 Izem cans in parallel:
+ * Preloads all 4 Izem cans in parallel:
+ * - izemrouge.glb (Izem Hamra -> Magnet)
  * - izemblanche.glb (Izem Bayda -> Boost)
  * - izemmojito.glb (Izem Mojito -> Shield)
  * - izemnoir.glb (Izem Kahla -> Multiplier)
@@ -176,6 +186,7 @@ export function preloadIzemModels(): Promise<boolean> {
   };
 
   preloadPromise = Promise.all([
+    loadOne('magnet'),
     loadOne('boost'),
     loadOne('shield'),
     loadOne('multiplier'),
