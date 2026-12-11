@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { preloadAbdouModel } from '../world/AbdouModel';
 import { preloadEverestAssets } from '../world/EverestAcademyLandmark';
 import { preloadMotoModel } from '../world/MotoModel';
+import { preloadTipoModel } from '../world/TipoModel';
 import { preloadTramModel } from '../world/TramModel';
 import { preloadIzemModels } from '../world/IzemCanModel';
 import { preloadCoinAssets } from './CoinManager';
@@ -14,7 +15,7 @@ export function areGameAssetsReady(): boolean {
 }
 
 /**
- * Downloads and prepares all GLB models (Abdou + Blue Tram + Moto + Izem Energy Cans)
+ * Downloads and prepares all GLB models (Abdou + Blue Tram + Moto + Tipo + Izem Energy Cans)
  * and core textures before mounting the 3D scene.
  */
 export function preloadAllGameAssets(): Promise<void> {
@@ -27,6 +28,7 @@ export function preloadAllGameAssets(): Promise<void> {
     preloadAbdouModel(),
     preloadTramModel(),
     preloadMotoModel(),
+    preloadTipoModel(),
     preloadIzemModels(),
     preloadCoinAssets(),
     preloadEverestAssets(),
