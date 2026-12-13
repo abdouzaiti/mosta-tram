@@ -29,6 +29,8 @@ export class PlayerController {
   private abdouRig: AbdouRigInstance | null = null;
 
   private readonly hoverboardGroup = new THREE.Group();
+  private roulmaWheels: THREE.Object3D[] = [];
+  private roulmaFrontSteering: THREE.Group | null = null;
   private readonly shieldMesh: THREE.Mesh;
   private readonly magnetRing: THREE.Mesh;
   private readonly shadowMesh: THREE.Mesh;
@@ -349,7 +351,208 @@ export class PlayerController {
 
   private buildHoverboardMesh() {
     this.clearGroup(this.hoverboardGroup, true);
+    this.roulmaWheels = [];
+    this.roulmaFrontSteering = null;
     const b = this.boardConfig;
+
+    if (b.style === 'roulma') {
+      const woodMat = new THREE.MeshStandardMaterial({
+        map: textureLibrary.getWoodPlankTexture(),
+        roughness: 0.78,
+        metalness: 0.03,
+      });
+      const darkBaseMat = new THREE.MeshStandardMaterial({
+        color: 0x261d17,
+        roughness: 0.88,
+      });
+      const steelOuterMat = new THREE.MeshStandardMaterial({
+        color: 0xd0d7de,
+        metalness: 0.92,
+        roughness: 0.16,
+        envMapIntensity: 1.7,
+      });
+      const bearingSealMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.55,
+        roughness: 0.38,
+      });
+      const boltMat = new THREE.MeshStandardMaterial({
+        color: 0xbac4cf,
+        metalness: 0.88,
+        roughness: 0.22,
+        envMapIntensity: 1.5,
+      });
+
+      const makeBallBearingWheel = () => {
+        const w = new THREE.Group();
+        const outerRing = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.068, 18),
+          steelOuterMat
+        );
+        outerRing.rotation.z = Math.PI / 2;
+        outerRing.castShadow = true;
+
+        const sealRing = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.082, 0.082, 0.072, 14),
+          bearingSealMat
+        );
+        sealRing.rotation.z = Math.PI / 2;
+
+        const innerCollar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.044, 0.044, 0.078, 12),
+          boltMat
+        );
+        innerCollar.rotation.z = Math.PI / 2;
+
+        // Visible rolling spoke markers on seal so high-speed spin reads cleanly
+        const pin = new THREE.Mesh(
+          new THREE.BoxGeometry(0.076, 0.11, 0.018),
+          boltMat
+        );
+
+        w.add(outerRing, sealRing, innerCollar, pin);
+        this.roulmaWheels.push(w);
+        return w;
+      };
+
+      // Main standing wooden deck + dark underside runner strip
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.068, 1.08), woodMat);
+      deck.position.set(0, 0.215, 0.34);
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+
+      const underTrim = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.036, 1.04), darkBaseMat);
+      underTrim.position.set(0, 0.165, 0.34);
+      underTrim.castShadow = true;
+
+      // Rear wooden axle + two outer steel ball-bearing wheels
+      const rearAxle = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.085), woodMat);
+      rearAxle.position.set(0, 0.11, 0.70);
+      rearAxle.castShadow = true;
+
+      const wheelRL = makeBallBearingWheel();
+      wheelRL.position.set(-0.36, 0.11, 0.70);
+      const wheelRR = makeBallBearingWheel();
+      wheelRR.position.set(0.36, 0.11, 0.70);
+
+      // Front steering assembly pivoted at the kingpin bolt
+      const frontSteering = new THREE.Group();
+      frontSteering.position.set(0, 0, -0.26);
+
+      const neckPlank = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.056, 0.62), woodMat);
+      neckPlank.position.set(0, 0.135, -0.25);
+      neckPlank.castShadow = true;
+      neckPlank.receiveShadow = true;
+
+      // Galvanized steel washer & hex kingpin bolt head on steering neck
+      const washer = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.082, 0.092, 0.012, 16),
+        boltMat
+      );
+      washer.position.set(0, 0.169, -0.22);
+
+      const hexBolt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.032, 0.024, 6),
+        steelOuterMat
+      );
+      hexBolt.position.set(0, 0.184, -0.22);
+
+      // Front footrest crossbar + two fork blocks + single center ball bearing
+      const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.17), woodMat);
+      frontBar.position.set(0, 0.195, -0.52);
+      frontBar.castShadow = true;
+      frontBar.receiveShadow = true;
+
+      [-0.082, 0.082].forEach((fx) => {
+        const forkBlock = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.13), woodMat);
+        forkBlock.position.set(fx, 0.12, -0.52);
+        forkBlock.castShadow = true;
+        frontSteering.add(forkBlock);
+      });
+
+      const frontWheel = makeBallBearingWheel();
+      frontWheel.position.set(0, 0.11, -0.52);
+
+      frontSteering.add(neckPlank, washer, hexBolt, frontBar, frontWheel);
+      this.roulmaFrontSteering = frontSteering;
+
+      this.hoverboardGroup.add(deck, underTrim, rearAxle, wheelRL, wheelRR, frontSteering);
+      this.hoverboardGroup.visible = false;
+      return;
+    }
+
+    if (b.style === 'zarbia_bayda' || b.style === 'zarbia_hamra') {
+      const variant = b.style === 'zarbia_bayda' ? 'bayda' : 'hamra';
+      const zarbiaPbr = textureLibrary.getZarbiaPBR(variant);
+
+      const carpetGeo = new THREE.BoxGeometry(0.78, 0.048, 2.02, 6, 1, 14);
+      const pos = carpetGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const tipCurl = Math.pow(Math.abs(vz) / 1.01, 2.4) * 0.085;
+        const edgeWave = Math.sin(vz * 4.2) * 0.014 * (Math.abs(vx) / 0.39);
+        pos.setY(i, vy + tipCurl + edgeWave);
+      }
+      pos.needsUpdate = true;
+      carpetGeo.computeVertexNormals();
+
+      const carpetMat = new THREE.MeshStandardMaterial({
+        map: zarbiaPbr.map,
+        normalMap: zarbiaPbr.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.9,
+        metalness: 0.02,
+      });
+
+      const carpetDeck = new THREE.Mesh(carpetGeo, carpetMat);
+      carpetDeck.position.y = 0.25;
+      carpetDeck.castShadow = true;
+      carpetDeck.receiveShadow = true;
+      this.hoverboardGroup.add(carpetDeck);
+
+      // Woven cream-white fringed tassels on front and back carpet edges
+      const fringeMat = new THREE.MeshStandardMaterial({
+        color: 0xf5f0e6,
+        roughness: 0.92,
+      });
+      const fringeGeo = new THREE.CylinderGeometry(0.011, 0.009, 0.14, 5);
+      fringeGeo.rotateX(Math.PI / 2);
+
+      const strandCount = 11;
+      for (let s = 0; s < strandCount; s++) {
+        const fx = -0.34 + (s / (strandCount - 1)) * 0.68;
+        const lenScale = 0.88 + ((s * 37) % 10) * 0.025;
+
+        const frontTassel = new THREE.Mesh(fringeGeo, fringeMat);
+        frontTassel.scale.set(1, 1, lenScale);
+        frontTassel.position.set(fx, 0.315, -1.07);
+        frontTassel.rotation.x = 0.24;
+
+        const rearTassel = new THREE.Mesh(fringeGeo, fringeMat);
+        rearTassel.scale.set(1, 1, lenScale);
+        rearTassel.position.set(fx, 0.315, 1.07);
+        rearTassel.rotation.x = -0.24;
+
+        this.hoverboardGroup.add(frontTassel, rearTassel);
+      }
+
+      // Subtle warm magic-carpet levitation aura underneath
+      const auraMat = new THREE.MeshStandardMaterial({
+        color: b.glowColor,
+        emissive: b.glowColor,
+        emissiveIntensity: 1.5,
+        transparent: true,
+        opacity: 0.58,
+      });
+      const auraBar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.024, 1.52), auraMat);
+      auraBar.position.set(0, 0.215, 0);
+      this.hoverboardGroup.add(auraBar);
+
+      this.hoverboardGroup.visible = false;
+      return;
+    }
 
     const deckMat = new THREE.MeshStandardMaterial({
       color: b.primaryColor,
@@ -606,33 +809,52 @@ export class PlayerController {
     // Pose & limb animation
     if (this.abdouRig) {
       this.animateAbdouRig(dt, forwardSpeed, elapsed);
+    } else if (this.isSliding && this.hasHoverboard) {
+      // Ytkassal 3ala kerchah: stretched flat on belly over the planche / Zarbia / Roulma
+      const isRoulma = this.boardConfig.style === 'roulma';
+      const bob = isRoulma ? 0 : Math.sin(elapsed * 7) * 0.04;
+      this.bodyRig.rotation.x = THREE.MathUtils.damp(this.bodyRig.rotation.x, -1.42, 18, dt);
+      this.bodyRig.rotation.y = THREE.MathUtils.damp(this.bodyRig.rotation.y, 0, 18, dt);
+      this.bodyRig.position.y = THREE.MathUtils.damp(
+        this.bodyRig.position.y,
+        (isRoulma ? 0.36 : 0.40) + bob,
+        18,
+        dt
+      );
+      this.bodyRig.position.z = THREE.MathUtils.damp(this.bodyRig.position.z, 0.78, 18, dt);
+      this.armL.rotation.x = 2.65;
+      this.armR.rotation.x = 2.65;
+      this.legL.rotation.x = 0.06;
+      this.legR.rotation.x = -0.06;
     } else if (this.isSliding) {
       this.bodyRig.rotation.x = THREE.MathUtils.damp(this.bodyRig.rotation.x, 1.05, 18, dt);
       this.bodyRig.position.y = THREE.MathUtils.damp(this.bodyRig.position.y, 0.34, 18, dt);
+      this.bodyRig.position.z = THREE.MathUtils.damp(this.bodyRig.position.z, 0, 18, dt);
       this.armL.rotation.x = -0.6;
       this.armR.rotation.x = -0.6;
       this.legL.rotation.x = 0.2;
       this.legR.rotation.x = -0.15;
     } else if (this.hasHoverboard) {
-      // Surfer stance
+      // Surfer / Roulma stance
+      const isRoulma = this.boardConfig.style === 'roulma';
       this.bodyRig.rotation.x = THREE.MathUtils.damp(this.bodyRig.rotation.x, 0.08, 12, dt);
       this.bodyRig.position.y = THREE.MathUtils.damp(
         this.bodyRig.position.y,
-        0.28 + Math.sin(elapsed * 7) * 0.05,
+        isRoulma ? 0.24 : 0.28 + Math.sin(elapsed * 7) * 0.05,
         14,
         dt
       );
-      this.bodyRig.rotation.y = 0.55;
+      this.bodyRig.position.z = THREE.MathUtils.damp(this.bodyRig.position.z, 0, 14, dt);
+      this.bodyRig.rotation.y = isRoulma ? 0.22 : 0.55;
       this.armL.rotation.x = 0.35;
       this.armR.rotation.x = -0.35;
       this.legL.rotation.x = 0.15;
       this.legR.rotation.x = -0.15;
-      this.hoverboardGroup.position.y = Math.sin(elapsed * 7) * 0.05;
-      this.hoverboardGroup.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.04, -0.35, 0.35);
     } else if (!this.isGrounded) {
       // Jump pose
       this.bodyRig.rotation.x = THREE.MathUtils.damp(this.bodyRig.rotation.x, -0.15, 10, dt);
       this.bodyRig.position.y = THREE.MathUtils.damp(this.bodyRig.position.y, 0, 14, dt);
+      this.bodyRig.position.z = THREE.MathUtils.damp(this.bodyRig.position.z, 0, 14, dt);
       this.armL.rotation.x = -1.2;
       this.armR.rotation.x = 0.8;
       this.legL.rotation.x = 0.65;
@@ -648,6 +870,7 @@ export class PlayerController {
         18,
         dt
       );
+      this.bodyRig.position.z = THREE.MathUtils.damp(this.bodyRig.position.z, 0, 14, dt);
 
       this.legL.rotation.x = swing * 0.95;
       this.legR.rotation.x = -swing * 0.95;
@@ -662,8 +885,25 @@ export class PlayerController {
     }
 
     if (this.hasHoverboard) {
-      this.hoverboardGroup.position.y = Math.sin(elapsed * 7) * 0.05;
-      this.hoverboardGroup.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.04, -0.35, 0.35);
+      if (this.boardConfig.style === 'roulma') {
+        this.hoverboardGroup.position.y = this.isGrounded ? Math.sin(elapsed * 45) * 0.0025 : 0;
+        this.hoverboardGroup.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.015, -0.14, 0.14);
+        const spinDelta = (forwardSpeed / 0.11) * dt;
+        for (const w of this.roulmaWheels) {
+          w.rotation.x -= spinDelta;
+        }
+        if (this.roulmaFrontSteering) {
+          this.roulmaFrontSteering.rotation.y = THREE.MathUtils.damp(
+            this.roulmaFrontSteering.rotation.y,
+            THREE.MathUtils.clamp(-lateralVel * 0.048, -0.42, 0.42),
+            14,
+            dt
+          );
+        }
+      } else {
+        this.hoverboardGroup.position.y = Math.sin(elapsed * 7) * 0.05;
+        this.hoverboardGroup.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.04, -0.35, 0.35);
+      }
     }
 
     // Expressive banking tilt when changing lanes
@@ -691,11 +931,41 @@ export class PlayerController {
     const baseY = this.abdouRig.baseHipsY;
     const damp = THREE.MathUtils.damp;
 
-    if (this.isSliding) {
-      // Yahabt: low athletic parkour slide (elevated above hoverboard deck when riding board)
-      const boardLift = this.hasHoverboard ? 0.24 : 0;
+    if (this.isSliding && this.hasHoverboard) {
+      // Ytkassal 3ala kerchah: stretched flat face-down on belly across the planche / Zarbia / Roulma
+      const isRoulma = this.boardConfig.style === 'roulma';
+      const boardFloat = isRoulma ? 0 : Math.sin(elapsed * 7) * 0.04;
       this.bodyRig.rotation.x = damp(this.bodyRig.rotation.x, 0, 18, dt);
-      this.bodyRig.position.y = damp(this.bodyRig.position.y, boardLift, 18, dt);
+      this.bodyRig.rotation.y = damp(this.bodyRig.rotation.y, 0, 18, dt);
+      this.bodyRig.position.y = damp(this.bodyRig.position.y, (isRoulma ? 0.23 : 0.27) + boardFloat, 18, dt);
+      this.bodyRig.position.z = damp(this.bodyRig.position.z, 0, 18, dt);
+
+      b.hips.position.y = damp(b.hips.position.y, 0.14, 20, dt);
+      b.hips.rotation.x = damp(b.hips.rotation.x, -1.42, 18, dt); // Pitch forward onto belly (-Z head, -Y belly down)
+      b.hips.rotation.y = damp(b.hips.rotation.y, 0, 18, dt);
+      b.spine.rotation.x = damp(b.spine.rotation.x, 0.14, 18, dt);
+      b.chest.rotation.set(damp(b.chest.rotation.x, 0.22, 18, dt), damp(b.chest.rotation.y, 0, 18, dt), 0);
+      b.head.rotation.set(damp(b.head.rotation.x, 0.78, 18, dt), damp(b.head.rotation.y, 0, 18, dt), 0); // Chin up looking ahead
+
+      // Legs stretched straight back behind the board
+      b.thighL.rotation.x = damp(b.thighL.rotation.x, -0.06, 20, dt);
+      b.shinL.rotation.x = damp(b.shinL.rotation.x, -0.22, 20, dt);
+      b.thighR.rotation.x = damp(b.thighR.rotation.x, 0.04, 20, dt);
+      b.shinR.rotation.x = damp(b.shinR.rotation.x, -0.18, 20, dt);
+
+      // Arms reaching forward gripping the front of the board / Zarbia / Roulma bar
+      b.upperArmL.rotation.set(damp(b.upperArmL.rotation.x, 2.35, 18, dt), 0, damp(b.upperArmL.rotation.z, 0.18, 18, dt));
+      b.foreArmL.rotation.x = damp(b.foreArmL.rotation.x, 0.55, 18, dt);
+      b.upperArmR.rotation.set(damp(b.upperArmR.rotation.x, 2.35, 18, dt), 0, damp(b.upperArmR.rotation.z, -0.18, 18, dt));
+      b.foreArmR.rotation.x = damp(b.foreArmR.rotation.x, 0.55, 18, dt);
+      return;
+    }
+
+    if (this.isSliding) {
+      // Yahabt: low athletic parkour slide on foot
+      this.bodyRig.rotation.x = damp(this.bodyRig.rotation.x, 0, 18, dt);
+      this.bodyRig.position.y = damp(this.bodyRig.position.y, 0, 18, dt);
+      this.bodyRig.position.z = damp(this.bodyRig.position.z, 0, 18, dt);
 
       b.hips.position.y = damp(b.hips.position.y, 0.34, 20, dt);
       b.hips.rotation.x = damp(b.hips.rotation.x, 0.88, 18, dt); // lean back into low slide
@@ -719,10 +989,16 @@ export class PlayerController {
     }
 
     if (this.hasHoverboard) {
-      // Surfer crouch stance
+      // Surfer / Roulma scooter stance
+      const isRoulma = this.boardConfig.style === 'roulma';
       this.bodyRig.rotation.x = damp(this.bodyRig.rotation.x, 0, 14, dt);
-      this.bodyRig.rotation.y = damp(this.bodyRig.rotation.y, 0.55, 14, dt);
-      this.bodyRig.position.y = damp(this.bodyRig.position.y, 0.26 + Math.sin(elapsed * 7) * 0.04, 14, dt);
+      this.bodyRig.rotation.y = damp(this.bodyRig.rotation.y, isRoulma ? 0.22 : 0.55, 14, dt);
+      this.bodyRig.position.y = damp(
+        this.bodyRig.position.y,
+        isRoulma ? 0.24 : 0.26 + Math.sin(elapsed * 7) * 0.04,
+        14,
+        dt
+      );
 
       b.hips.position.y = damp(b.hips.position.y, baseY - 0.08, 14, dt);
       b.hips.rotation.set(0, damp(b.hips.rotation.y, 0, 14, dt), 0);

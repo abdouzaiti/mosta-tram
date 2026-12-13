@@ -216,14 +216,22 @@ export function ShopModal() {
                     }`}
                   >
                     <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
-                      <div
-                        className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl shrink-0 border border-white/20"
-                        style={{
-                          backgroundColor: `#${board.primaryColor
-                            .toString(16)
-                            .padStart(6, '0')}`,
-                        }}
-                      />
+                      {board.previewImage ? (
+                        <img
+                          src={board.previewImage}
+                          alt={board.name}
+                          className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl shrink-0 border border-white/20 object-cover"
+                        />
+                      ) : (
+                        <div
+                          className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl shrink-0 border border-white/20"
+                          style={{
+                            backgroundColor: `#${board.primaryColor
+                              .toString(16)
+                              .padStart(6, '0')}`,
+                          }}
+                        />
+                      )}
                       <div className="min-w-0">
                         <p className="text-sm sm:text-base font-bold text-white truncate">
                           {board.name}

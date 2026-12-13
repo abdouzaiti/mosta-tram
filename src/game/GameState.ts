@@ -226,35 +226,43 @@ export interface BoardConfig {
   primaryColor: number;
   trimColor: number;
   glowColor: number;
+  style?: 'tech' | 'zarbia_bayda' | 'zarbia_hamra' | 'roulma';
+  previewImage?: string;
 }
 
 export const HOVERBOARDS: BoardConfig[] = [
   {
-    id: 'citadis',
-    name: 'Mosta Glider',
-    description: 'Tram-blue & white coastal cruiser',
+    id: 'zarbia_bayda',
+    name: 'Zarbia Bayda',
+    description: 'Traditional cream-white Algerian woven carpet',
     price: 0,
-    primaryColor: 0x0ea5e9,
-    trimColor: 0xf8fafc,
-    glowColor: 0x38bdf8,
+    primaryColor: 0xf3eee2,
+    trimColor: 0x991b1b,
+    glowColor: 0xfbbf24,
+    style: 'zarbia_bayda',
+    previewImage: '/assets/aistudio/image_7b6c274e.png',
   },
   {
-    id: 'sunset',
-    name: 'Sablettes Flare',
-    description: 'Golden-hour terracotta & amber deck',
-    price: 250,
-    primaryColor: 0xea580c,
-    trimColor: 0xfde047,
-    glowColor: 0xfb923c,
+    id: 'zarbia_hamra',
+    name: 'Zarbia Hamra',
+    description: 'Traditional crimson & gold Algerian woven carpet',
+    price: 500,
+    primaryColor: 0x991b1b,
+    trimColor: 0xeab308,
+    glowColor: 0xf59e0b,
+    style: 'zarbia_hamra',
+    previewImage: '/assets/aistudio/image_67323899.png',
   },
   {
-    id: 'mediterranean',
-    name: 'Bahdja Wave',
-    description: 'Deep sea emerald & silver trim',
-    price: 450,
-    primaryColor: 0x0d9488,
-    trimColor: 0xe2e8f0,
-    glowColor: 0x2dd4bf,
+    id: 'roulma',
+    name: 'Roulma',
+    description: 'Traditional Algerian wooden ball-bearing street scooter',
+    price: 400,
+    primaryColor: 0xc89b62,
+    trimColor: 0x94a3b8,
+    glowColor: 0xf59e0b,
+    style: 'roulma',
+    previewImage: '/assets/aistudio/image_315df9f8.png',
   },
 ];
 

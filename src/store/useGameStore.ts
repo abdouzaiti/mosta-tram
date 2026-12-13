@@ -37,8 +37,8 @@ const DEFAULT_SAVE: SavedProgress = {
   totalCoins: 100, // Starter coins so players can try the shop early or save up
   unlockedCharacters: ['abdou'],
   selectedCharacter: 'abdou',
-  unlockedBoards: ['citadis'],
-  selectedBoard: 'citadis',
+  unlockedBoards: ['zarbia_bayda'],
+  selectedBoard: 'zarbia_bayda',
   hoverboardCharges: 3,
   powerUpLevels: {
     magnet: 1,
@@ -84,10 +84,10 @@ function loadProgress(): SavedProgress {
           )
         )
       : [...DEFAULT_SAVE.unlockedBoards];
-    if (!unlockedBoards.includes('citadis')) unlockedBoards.unshift('citadis');
+    if (!unlockedBoards.includes('zarbia_bayda')) unlockedBoards.unshift('zarbia_bayda');
     const selectedBoard = unlockedBoards.includes(parsed.selectedBoard)
       ? parsed.selectedBoard
-      : 'citadis';
+      : 'zarbia_bayda';
 
     const s = parsed.settings || {};
     const quality: GraphicsQuality =

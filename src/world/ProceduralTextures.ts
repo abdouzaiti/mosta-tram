@@ -475,6 +475,279 @@ class TextureLibrary {
     return tex;
   }
 
+  public getZarbiaPBR(variant: 'bayda' | 'hamra'): {
+    map: THREE.Texture;
+    normalMap: THREE.Texture;
+  } {
+    const key = `zarbia_${variant}`;
+    if (this.pbrCache.has(key)) {
+      const cached = this.pbrCache.get(key)!;
+      return { map: cached.map, normalMap: cached.normalMap };
+    }
+
+    const w = 256;
+    const h = 512;
+    const [albedoC, ctx] = makeCanvas(w, h);
+    const [heightC, hCtx] = makeCanvas(w, h);
+
+    // Woven ribbed fabric height map
+    hCtx.fillStyle = '#808080';
+    hCtx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      hCtx.fillStyle = y % 4 === 0 ? '#a6a6a6' : '#646464';
+      hCtx.fillRect(0, y, w, 2);
+    }
+    for (let x = 0; x < w; x += 3) {
+      hCtx.fillStyle = x % 6 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)';
+      hCtx.fillRect(x, 0, 2, h);
+    }
+
+    const drawDiamond = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ry);
+      ctx.lineTo(cx + rx, cy);
+      ctx.lineTo(cx, cy + ry);
+      ctx.lineTo(cx - rx, cy);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const drawBowtie = (cx: number, cy: number, rw: number, rh: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(cx - rw, cy - rh);
+      ctx.lineTo(cx + rw, cy - rh);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + rw, cy + rh);
+      ctx.lineTo(cx - rw, cy + rh);
+      ctx.lineTo(cx, cy);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    if (variant === 'bayda') {
+      // Zarbia Bayda: warm cream ivory wool base + black/ochre/terracotta woven geometric bands
+      ctx.fillStyle = '#f2ece0';
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle ivory wool grain
+      for (let i = 0; i < 2400; i++) {
+        const x = (i * 73) % w;
+        const y = (i * 197) % h;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(180,165,140,0.14)' : 'rgba(255,255,255,0.22)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      // Woven dark espresso & ochre horizontal bands (4 evenly spaced structural stripes)
+      const bandYs = [28, 132, 250, 368, 466];
+      for (const by of bandYs) {
+        ctx.fillStyle = '#8b5e1a';
+        ctx.fillRect(0, by - 14, w, 28);
+        ctx.fillStyle = '#1f1916';
+        ctx.fillRect(0, by - 10, w, 20);
+        ctx.fillStyle = '#9e2a2b';
+        ctx.fillRect(0, by - 16, w, 2);
+        ctx.fillRect(0, by + 14, w, 2);
+
+        // White & gold X / diamond stitches inside the black band
+        for (let x = 16; x < w - 12; x += 26) {
+          drawDiamond(x, by, 7, 6, '#f3eee2');
+          drawDiamond(x, by, 3, 3, '#b91c1c');
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x + 9, by - 4);
+          ctx.lineTo(x + 17, by + 4);
+          ctx.moveTo(x + 17, by - 4);
+          ctx.lineTo(x + 9, by + 4);
+          ctx.stroke();
+        }
+      }
+
+      // Ivory geometric sections between the dark bands (loom motifs + checker diamonds)
+      const panelCenters = [80, 191, 309, 417];
+      panelCenters.forEach((py, idx) => {
+        // Side vertical zigzag/serrated framing pillars
+        [24, w - 24].forEach((px) => {
+          ctx.fillStyle = '#261f1a';
+          ctx.fillRect(px - 2, py - 26, 4, 52);
+          for (let sy = py - 24; sy <= py + 24; sy += 8) {
+            drawDiamond(px, sy, 5, 4, sy % 16 === 0 ? '#9e2a2b' : '#261f1a');
+          }
+        });
+
+        // Central loom / lattice diamond medallion
+        if (idx % 2 === 0) {
+          ctx.strokeStyle = '#261f1a';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(w / 2 - 34, py - 20, 68, 40);
+          drawDiamond(w / 2, py, 20, 12, '#b91c1c');
+          drawDiamond(w / 2, py, 10, 6, '#d97706');
+          drawDiamond(w / 2, py, 4, 3, '#f3eee2');
+          // Corner hooks
+          [
+            [-34, -20],
+            [34, -20],
+            [-34, 20],
+            [34, 20],
+          ].forEach(([ox, oy]) => {
+            drawDiamond(w / 2 + ox, py + oy, 4, 4, '#261f1a');
+          });
+        } else {
+          // Dotted stepped kilim diamond grid
+          for (let r = -3; r <= 3; r++) {
+            const cols = 4 - Math.abs(r);
+            for (let c = -cols; c <= cols; c++) {
+              const dx = w / 2 + c * 9;
+              const dy = py + r * 7;
+              const col =
+                (Math.abs(r) + Math.abs(c)) % 3 === 0
+                  ? '#b91c1c'
+                  : (Math.abs(r) + Math.abs(c)) % 2 === 0
+                  ? '#261f1a'
+                  : '#c78a28';
+              drawDiamond(dx, dy, 3.5, 3, col);
+            }
+          }
+        }
+
+        // Flanking small geometric rosettes
+        [-58, 58].forEach((ox) => {
+          drawDiamond(w / 2 + ox, py - 12, 4, 4, '#9e2a2b');
+          drawDiamond(w / 2 + ox, py + 12, 4, 4, '#d97706');
+          drawDiamond(w / 2 + ox, py, 5, 5, '#261f1a');
+        });
+      });
+
+      // Tiny colored border diamonds near front/back hem
+      [10, h - 10].forEach((hy) => {
+        for (let x = 20; x < w - 16; x += 22) {
+          drawDiamond(x, hy, 4, 4, x % 44 === 20 ? '#b91c1c' : '#261f1a');
+        }
+      });
+    } else {
+      // Zarbia Hamra: rich deep crimson, black, saffron gold & emerald geometric bands
+      ctx.fillStyle = '#4a0b12';
+      ctx.fillRect(0, 0, w, h);
+
+      // Golden saffron side & end framing borders
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(0, 0, 14, h);
+      ctx.fillRect(w - 14, 0, 14, h);
+      ctx.fillRect(0, 0, w, 12);
+      ctx.fillRect(0, h - 12, w, 12);
+
+      // Inner dark indigo border trim
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(14, 12, 6, h - 24);
+      ctx.fillRect(w - 20, 12, 6, h - 24);
+
+      // Alternating horizontal bands of crimson diamonds, emerald chevrons & black bowties
+      const innerX = 20;
+      const innerW = w - 40;
+      const rows = 11;
+      const bandH = (h - 24) / rows;
+
+      for (let r = 0; r < rows; r++) {
+        const y0 = 12 + r * bandH;
+        const cy = y0 + bandH / 2;
+
+        if (r % 3 === 0) {
+          // Black band with white/gold/cyan hourglass bowties
+          ctx.fillStyle = '#141118';
+          ctx.fillRect(innerX, y0, innerW, bandH);
+          for (let bx = innerX + 20; bx < w - 24; bx += 34) {
+            drawBowtie(bx, cy, 11, 8, (r + bx) % 2 === 0 ? '#f8fafc' : '#f59e0b');
+            drawDiamond(bx, cy, 4, 4, '#b91c1c');
+          }
+        } else if (r % 3 === 1) {
+          // Deep crimson band with nested diamond medallions
+          ctx.fillStyle = '#7f1d1d';
+          ctx.fillRect(innerX, y0, innerW, bandH);
+          for (let dx = innerX + 22; dx < w - 24; dx += 44) {
+            drawDiamond(dx, cy, 19, 14, '#111827');
+            drawDiamond(dx, cy, 14, 10, '#eab308');
+            drawDiamond(dx, cy, 9, 6, '#f8fafc');
+            drawDiamond(dx, cy, 4, 3, '#b91c1c');
+          }
+        } else {
+          // Emerald green & crimson serrated motif band
+          ctx.fillStyle = '#14532d';
+          ctx.fillRect(innerX, y0, innerW, bandH);
+          for (let gx = innerX + 22; gx < w - 24; gx += 44) {
+            drawDiamond(gx, cy, 19, 13, '#991b1b');
+            drawDiamond(gx, cy, 12, 8, '#eab308');
+            drawDiamond(gx, cy, 6, 4, '#0f172a');
+            drawDiamond(gx, cy, 3, 2, '#f8fafc');
+          }
+        }
+
+        // Crisp white/gold stitched separator thread between bands
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(innerX, y0, innerW, 2);
+      }
+
+      // Subtle wool fiber speckles across entire rug
+      for (let i = 0; i < 2000; i++) {
+        const x = (i * 89) % w;
+        const y = (i * 211) % h;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.08)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+
+    const map = finalizeTexture(albedoC, true, 1, 1);
+    const normalMap = heightCanvasToNormalTexture(heightC, 1.5, 1, 1);
+    this.pbrCache.set(key, {
+      map,
+      normalMap,
+      roughnessMap: map,
+    });
+    return { map, normalMap };
+  }
+
+  public getWoodPlankTexture(): THREE.Texture {
+    const key = 'roulma_wood_plank';
+    if (this.cache.has(key)) return this.cache.get(key)!;
+
+    const w = 256;
+    const h = 256;
+    const [canvas, ctx] = makeCanvas(w, h);
+
+    // Warm honey-oak carpentry wood base
+    ctx.fillStyle = '#c89b62';
+    ctx.fillRect(0, 0, w, h);
+
+    // Organic longitudinal wood grain streaks
+    for (let x = 0; x < w; x += 2) {
+      const wave = Math.sin(x * 0.14) * 14 + Math.cos(x * 0.05) * 9;
+      ctx.fillStyle =
+        x % 6 === 0
+          ? 'rgba(128, 78, 34, 0.18)'
+          : x % 4 === 0
+          ? 'rgba(235, 200, 148, 0.15)'
+          : 'rgba(155, 102, 48, 0.10)';
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.quadraticCurveTo(x + wave * 0.35, h * 0.5, x, h);
+      ctx.lineTo(x + 2, h);
+      ctx.lineTo(x + 2, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Subtle knot & carpenter wear scuffs
+    ctx.fillStyle = 'rgba(92, 54, 24, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(90, 140, 12, 24, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = finalizeTexture(canvas, true, 1, 1);
+    this.cache.set(key, tex);
+    return tex;
+  }
+
   public disposeAll() {
     this.cache.forEach((tex) => tex.dispose());
     this.cache.clear();
