@@ -5,6 +5,7 @@ import {
   createBoulevardTree,
   createMostaBuilding,
 } from './BuildingGenerator';
+import { createAlgerianStreetFlagGarland } from './AlgerianStreetFlags';
 import { createEverestAcademyBuilding } from './EverestAcademyLandmark';
 import { textureLibrary } from './ProceduralTextures';
 
@@ -15,22 +16,11 @@ const greenFlagMat = new THREE.MeshStandardMaterial({
   roughness: 0.7,
   side: THREE.DoubleSide,
 });
-const bannerBlueMat = new THREE.MeshStandardMaterial({
-  color: 0x0ea5e9,
-  roughness: 0.6,
-  side: THREE.DoubleSide,
-});
-const bannerGoldMat = new THREE.MeshStandardMaterial({
-  color: 0xf59e0b,
-  roughness: 0.6,
-  side: THREE.DoubleSide,
-});
 
 let clockMat: THREE.MeshStandardMaterial | null = null;
 let cityHallProto: THREE.Group | null = null;
 let bordjFortProto: THREE.Group | null = null;
 const cityGroundMat = new THREE.MeshStandardMaterial({ color: 0x9c968b, roughness: 0.94 });
-const bannerGeo = new THREE.PlaneGeometry(11.6, 0.75);
 const cityGroundGeo = new THREE.BoxGeometry(58, 0.25, SEGMENT_LENGTH + 0.5);
 
 /**
@@ -224,13 +214,16 @@ export function buildHistoricScenery(container: THREE.Group, segIndex: number) {
     container.add(treeR);
   });
 
-  // Festive Mostaganem street banners suspended overhead
+  // Hanging single-line Algerian street flags strung between building facades
+  const variant = ((Math.abs(segIndex) % 3) as 0 | 1 | 2);
+  if (!hasEverestLeft) {
+    const garlandBack = createAlgerianStreetFlagGarland(14.8, variant);
+    garlandBack.position.set(0, 8.65, -14.6);
+    container.add(garlandBack);
+  }
   if (segIndex % 2 === 1) {
-    const banner = new THREE.Mesh(
-      bannerGeo,
-      segIndex % 4 === 1 ? bannerBlueMat : bannerGoldMat
-    );
-    banner.position.set(0, 6.9, 0);
-    container.add(banner);
+    const garlandFront = createAlgerianStreetFlagGarland(14.8, ((variant + 1) % 3) as 0 | 1 | 2);
+    garlandFront.position.set(0, 8.65, 14.6);
+    container.add(garlandFront);
   }
 }

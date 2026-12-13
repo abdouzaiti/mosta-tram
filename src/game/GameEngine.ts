@@ -7,6 +7,7 @@ import { setTextureMaxAnisotropy, textureLibrary } from '../world/ProceduralText
 import { isAbdouReady, onAbdouModelReady } from '../world/AbdouModel';
 import { createBlueTram, isTramReady, onTramModelReady } from '../world/TramModel';
 import { SkyDome } from '../world/SkyDome';
+import { updateStreetFlagsAtmosphere } from '../world/AlgerianStreetFlags';
 import { audioManager } from './AudioManager';
 import { CameraController, RUN_INTRO_DURATION, RUN_INTRO_HOLD_END } from './CameraController';
 import { CoinManager } from './CoinManager';
@@ -869,6 +870,7 @@ export class GameEngine {
       sunElev,
       sunsetBlend
     );
+    updateStreetFlagsAtmosphere(this.elapsed, _sunDirVec, _sunColorA);
     this.ocean.update(
       this.elapsed,
       pz,

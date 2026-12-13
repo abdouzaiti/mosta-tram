@@ -6,6 +6,7 @@ import {
   createCoastalStreetlight,
   createMostaBuilding,
 } from './BuildingGenerator';
+import { createAlgerianStreetFlagGarland } from './AlgerianStreetFlags';
 import { createEverestAcademyBuilding } from './EverestAcademyLandmark';
 
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.7 });
@@ -138,4 +139,17 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
   const lampR = createCoastalStreetlight(true);
   lampR.position.set(5.05, 0, 0);
   container.add(lampR);
+
+  // Hanging single-line Algerian street flags strung between upper Centre Ville facades (cleanly above 6.1m catenary)
+  const flagVariant = ((Math.abs(segIndex) % 3) as 0 | 1 | 2);
+  if (!isCoastApproach) {
+    const garlandNorth = createAlgerianStreetFlagGarland(15.4, flagVariant);
+    garlandNorth.position.set(0, 8.85, -14.65);
+    container.add(garlandNorth);
+  }
+  if (segIndex % 2 === 0 || isCoastApproach) {
+    const garlandSouth = createAlgerianStreetFlagGarland(15.4, ((flagVariant + 1) % 3) as 0 | 1 | 2);
+    garlandSouth.position.set(0, 8.85, 14.65);
+    container.add(garlandSouth);
+  }
 }

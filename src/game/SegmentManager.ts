@@ -16,6 +16,7 @@ import { disposeSablettesCache } from '../world/Sablettes';
 import { disposeSablettesLandmarkCache } from '../world/SablettesLandmarks';
 import { disposeSalamandreCache } from '../world/Salamandre';
 import { disposeSalamandreLandmarkCache } from '../world/SalamandreLandmark';
+import { disposeStreetFlagsCache } from '../world/AlgerianStreetFlags';
 import { textureLibrary } from '../world/ProceduralTextures';
 
 interface WorldSegment {
@@ -267,5 +268,6 @@ export class SegmentManager {
     disposeSablettesLandmarkCache();
     disposeSalamandreCache();
     disposeSalamandreLandmarkCache();
+    disposeStreetFlagsCache();
   }
 }

@@ -748,6 +748,78 @@ class TextureLibrary {
     return tex;
   }
 
+  public getAlgerianStreetFlagTexture(): THREE.Texture {
+    const key = 'algerian_street_flag';
+    if (this.cache.has(key)) return this.cache.get(key)!;
+
+    const w = 256;
+    const h = 256;
+    const [canvas, ctx] = makeCanvas(w, h);
+
+    // Hanging street orientation: Green top half, White bottom half
+    ctx.fillStyle = '#148241';
+    ctx.fillRect(0, 0, w, h * 0.5);
+    ctx.fillStyle = '#f4f6f8';
+    ctx.fillRect(0, h * 0.5, w, h * 0.5);
+
+    // Subtle fabric fold / stitched border shading matching real outdoor cloth flags
+    const foldGrad = ctx.createLinearGradient(0, 0, w, 0);
+    foldGrad.addColorStop(0.0, 'rgba(15, 23, 42, 0.16)');
+    foldGrad.addColorStop(0.08, 'rgba(255, 255, 255, 0.06)');
+    foldGrad.addColorStop(0.32, 'rgba(0, 0, 0, 0.04)');
+    foldGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
+    foldGrad.addColorStop(0.8, 'rgba(0, 0, 0, 0.05)');
+    foldGrad.addColorStop(0.94, 'rgba(255, 255, 255, 0.04)');
+    foldGrad.addColorStop(1.0, 'rgba(15, 23, 42, 0.18)');
+    ctx.fillStyle = foldGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle top/bottom hem shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+    ctx.fillRect(0, 0, w, 4);
+    ctx.fillRect(0, h - 3, w, 3);
+
+    // Crisp red crescent on an isolated scratch canvas (prevents destination-out from punching through cloth)
+    const [cCanvas, cCtx] = makeCanvas(w, h);
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    cCtx.fillStyle = '#d32027';
+    cCtx.beginPath();
+    cCtx.arc(cx, cy, w * 0.235, 0, Math.PI * 2);
+    cCtx.fill();
+
+    cCtx.globalCompositeOperation = 'destination-out';
+    cCtx.beginPath();
+    cCtx.arc(cx, cy + h * 0.062, w * 0.184, 0, Math.PI * 2);
+    cCtx.fill();
+    cCtx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(cCanvas, 0, 0);
+
+    // Crisp red 5-pointed star nestled cleanly inside the crescent arch
+    ctx.fillStyle = '#d32027';
+    const starCy = cy + h * 0.092;
+    const outerR = w * 0.098;
+    const innerR = w * 0.039;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? outerR : innerR;
+      const sx = cx + Math.cos(angle) * rad;
+      const sy = starCy + Math.sin(angle) * rad;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    const tex = finalizeTexture(canvas, true, 1, 1);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    this.cache.set(key, tex);
+    return tex;
+  }
+
   public disposeAll() {
     this.cache.forEach((tex) => tex.dispose());
     this.cache.clear();
