@@ -275,8 +275,8 @@ export class MediterraneanOcean {
           // 4. Dual-lobe crisp solar specular glitter path
           vec3 H = normalize(V + sunDir);
           float NoH = max(dot(N, H), 0.0);
-          float sharpGlint = pow(NoH, 320.0) * 2.8;
-          float broadSheen = pow(NoH, 48.0) * (0.24 + uSunsetBlend * 0.32);
+          float sharpGlint = pow(NoH, 360.0) * (3.4 + uSunsetBlend * 1.2);
+          float broadSheen = pow(NoH, 42.0) * (0.28 + uSunsetBlend * 0.38);
           color += uSunColor * (sharpGlint + broadSheen);
 
           // 5. Organic perforated sea-foam along shore swash & breaking wave crests
@@ -399,7 +399,7 @@ export class MediterraneanOcean {
     u.uSkyHorizonColor.value.copy(horizon);
     u.uFogColor.value.copy(fogColor);
     u.uSunColor.value.copy(sunCol);
-    u.uSunDir.value.set(-0.46, sunElevation, -0.85).normalize();
+    u.uSunDir.value.set(-0.52, sunElevation, -0.78).normalize();
   }
 
   public dispose() {

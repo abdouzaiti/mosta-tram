@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { useGameStore } from '../store/useGameStore';
+import { createMediterraneanEnvironment } from '../world/MediterraneanEnv';
 import { MediterraneanOcean } from '../world/MediterraneanOcean';
 import { getZoneAtDistance, roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
 import { setTextureMaxAnisotropy, textureLibrary } from '../world/ProceduralTextures';
@@ -34,6 +34,14 @@ const _hemiSkyA = new THREE.Color();
 const _hemiSkyB = new THREE.Color();
 const _hemiGndA = new THREE.Color();
 const _hemiGndB = new THREE.Color();
+const _sunDirVec = new THREE.Vector3();
+const _lightRight = new THREE.Vector3();
+const _lightUp = new THREE.Vector3();
+const _desiredTarget = new THREE.Vector3();
+const _snappedTarget = new THREE.Vector3();
+const _worldUp = new THREE.Vector3(0, 1, 0);
+
+const SHADOW_FRUSTUM_HALF = 24; // 48m x 48m square orthographic shadow box
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -82,10 +90,19 @@ export class GameEngine {
   private frameId = 0;
   private disposed = false;
   private lastTime = performance.now();
+  private smoothedDt = 1 / 60;
   private elapsed = 0;
   private pausedRendered = false;
   private needsRender = false;
   private currentShadowSize = 2048;
+  private currentQuality: GraphicsQuality = 'high';
+  private baseTargetDpr = 1;
+  private adaptiveDprScale = 1;
+  private adaptiveTier = 0;
+  private perfWarmupFrames = 45;
+  private perfTimeAccum = 0;
+  private perfFrameCount = 0;
+  private perfSlowWindows = 0;
   private unsubAbdouReady: () => void;
   private unsubTramReady: () => void;
 
@@ -111,8 +128,8 @@ export class GameEngine {
     let rendererInstance: THREE.WebGLRenderer;
     try {
       rendererInstance = new THREE.WebGLRenderer({
-        antialias: !this.isSoftwareGl && !isMobileDevice,
-        powerPreference: isMobileDevice ? 'default' : 'high-performance',
+        antialias: !this.isSoftwareGl,
+        powerPreference: 'high-performance',
       });
     } catch {
       try {
@@ -128,13 +145,15 @@ export class GameEngine {
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = isMobileDevice
-      ? THREE.BasicShadowMap
+      ? THREE.PCFShadowMap
       : THREE.PCFSoftShadowMap;
     this.renderer.setSize(width, height);
-    setTextureMaxAnisotropy(isMobileDevice ? 2 : this.renderer.capabilities.getMaxAnisotropy());
+    setTextureMaxAnisotropy(
+      isMobileDevice ? 4 : this.renderer.capabilities.getMaxAnisotropy()
+    );
 
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
@@ -144,16 +163,14 @@ export class GameEngine {
     // Scene & crisp distant horizon fog (keeps foreground & mid-ground 100% clear)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(ZONES.historic.skyHorizon);
-    this.scene.fog = new THREE.Fog(ZONES.historic.fogColor, 115, 260);
+    this.scene.fog = new THREE.Fog(ZONES.historic.fogColor, 118, 265);
 
-    // Studio RoomEnvironment reflection map for realistic metallic & glass IBL
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    // Outdoor Mediterranean sky/sea/sun PMREM reflection map for vehicles, glass & steel rails
+    this.scene.environment = createMediterraneanEnvironment(this.renderer);
 
-    this.camera = new THREE.PerspectiveCamera(58, width / height, 0.2, 270);
+    this.camera = new THREE.PerspectiveCamera(58, width / height, 0.2, 275);
 
-    // Physical Sky Dome with Rayleigh gradient & volumetric clouds + Continuous GTA-style Ocean
+    // Physical Sky Dome with Rayleigh/Mie scattering & volumetric-lit clouds + Continuous Ocean
     this.skyDome = new SkyDome();
     this.scene.add(this.skyDome.mesh);
     this.ocean = new MediterraneanOcean();
@@ -163,31 +180,33 @@ export class GameEngine {
     this.hemiLight = new THREE.HemisphereLight(
       ZONES.historic.ambientSky,
       ZONES.historic.ambientGround,
-      0.95
+      1.0
     );
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(ZONES.historic.sunColor, 2.55);
-    this.sunLight.position.set(-28, 38, -20);
+    this.sunLight = new THREE.DirectionalLight(ZONES.historic.sunColor, 2.75);
+    this.sunLight.position.set(-25, 22, -37);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    const initialShadow = isMobileDevice ? 1024 : 2048;
+    const initialShadow = isMobileDevice ? 1536 : 2048;
+    this.currentShadowSize = initialShadow;
     this.sunLight.shadow.mapSize.set(initialShadow, initialShadow);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 115;
-    this.sunLight.shadow.camera.left = -28;
-    this.sunLight.shadow.camera.right = 28;
-    this.sunLight.shadow.camera.top = 36;
-    this.sunLight.shadow.camera.bottom = -20;
-    this.sunLight.shadow.bias = -0.0004;
-    this.sunLight.shadow.normalBias = 0.025;
-    this.sunLight.shadow.radius = 2.5;
+    this.sunLight.shadow.camera.far = 120;
+    this.sunLight.shadow.camera.left = -SHADOW_FRUSTUM_HALF;
+    this.sunLight.shadow.camera.right = SHADOW_FRUSTUM_HALF;
+    this.sunLight.shadow.camera.top = SHADOW_FRUSTUM_HALF;
+    this.sunLight.shadow.camera.bottom = -SHADOW_FRUSTUM_HALF;
+    this.sunLight.shadow.bias = -0.00035;
+    this.sunLight.shadow.normalBias = 0.022;
+    this.sunLight.shadow.radius = isMobileDevice ? 1.8 : 2.6;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
     // Cool coastal rim/fill light for AAA depth separation
-    this.rimLight = new THREE.DirectionalLight(0x9bd3ff, 0.65);
-    this.rimLight.position.set(22, 16, 26);
+    this.rimLight = new THREE.DirectionalLight(0x9bd3ff, 0.72);
+    this.rimLight.position.set(24, 15, 18);
     this.scene.add(this.rimLight);
+    this.scene.add(this.rimLight.target);
 
     this.applyQuality(useGameStore.getState().settings.quality);
 
@@ -270,6 +289,9 @@ export class GameEngine {
       }
     } else {
       this.lastTime = performance.now();
+      this.perfWarmupFrames = 30;
+      this.perfTimeAccum = 0;
+      this.perfFrameCount = 0;
       this.needsRender = true;
     }
   };
@@ -288,7 +310,25 @@ export class GameEngine {
     this.needsRender = true;
   }
 
+  private setShadowMapSize(size: number) {
+    if (size === this.currentShadowSize) return;
+    this.currentShadowSize = size;
+    this.sunLight.shadow.mapSize.set(size, size);
+    if (this.sunLight.shadow.map) {
+      this.sunLight.shadow.map.dispose();
+      this.sunLight.shadow.map = null;
+    }
+    this.sunLight.shadow.needsUpdate = true;
+  }
+
   public applyQuality(quality: GraphicsQuality) {
+    this.currentQuality = quality;
+    this.adaptiveDprScale = 1;
+    this.adaptiveTier = 0;
+    this.perfWarmupFrames = 45;
+    this.perfTimeAccum = 0;
+    this.perfFrameCount = 0;
+    this.perfSlowWindows = 0;
     this.needsRender = true;
     this.rimLight.visible = quality !== 'low';
 
@@ -298,25 +338,24 @@ export class GameEngine {
     }
 
     const targetShadow = isMobileDevice
-      ? (quality === 'low' ? 512 : quality === 'medium' ? 768 : 1024)
+      ? (quality === 'low' ? 768 : quality === 'medium' ? 1024 : 1536)
       : (quality === 'low' ? 1024 : quality === 'medium' ? 1536 : 2048);
-    if (targetShadow !== this.currentShadowSize) {
-      this.currentShadowSize = targetShadow;
-      this.sunLight.shadow.mapSize.set(targetShadow, targetShadow);
-      if (this.sunLight.shadow.map) {
-        this.sunLight.shadow.map.dispose();
-        this.sunLight.shadow.map = null;
-      }
-      this.sunLight.shadow.needsUpdate = true;
-    }
+    this.setShadowMapSize(targetShadow);
+
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    setTextureMaxAnisotropy(
+      isMobileDevice
+        ? (quality === 'high' ? Math.min(4, maxAniso) : 2)
+        : (quality === 'low' ? 4 : maxAniso)
+    );
 
     const maxDpr = isMobileDevice
-      ? (quality === 'low' ? 1.0 : quality === 'medium' ? 1.25 : 1.5)
-      : (quality === 'low' ? 1.25 : quality === 'medium' ? 1.75 : 2);
-    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      ? (quality === 'low' ? 1.0 : quality === 'medium' ? 1.35 : 1.75)
+      : (quality === 'low' ? 1.25 : quality === 'medium' ? 1.75 : 2.0);
+    this.baseTargetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    this.renderer.setPixelRatio(dpr);
+    this.renderer.setPixelRatio(this.baseTargetDpr);
     this.renderer.setSize(width, height, false);
   }
 
@@ -444,6 +483,47 @@ export class GameEngine {
     this.powerUpTimers.set(type, { remaining: duration, duration });
   }
 
+  private updateAdaptivePerformance(rawDt: number) {
+    if (this.isSoftwareGl || this.currentQuality === 'low' || this.adaptiveTier >= 2) return;
+    if (this.perfWarmupFrames > 0) {
+      this.perfWarmupFrames--;
+      return;
+    }
+    this.perfTimeAccum += rawDt;
+    this.perfFrameCount++;
+    if (this.perfTimeAccum < 1.6) return;
+
+    const avgMs = (this.perfTimeAccum / this.perfFrameCount) * 1000;
+    this.perfTimeAccum = 0;
+    this.perfFrameCount = 0;
+
+    if (avgMs > 24.5) {
+      this.perfSlowWindows++;
+      if (this.perfSlowWindows >= 2) {
+        this.perfSlowWindows = 0;
+        this.adaptiveTier++;
+        if (this.adaptiveTier === 1) {
+          this.adaptiveDprScale = 0.82;
+          const nextDpr = Math.max(1.0, this.baseTargetDpr * this.adaptiveDprScale);
+          this.renderer.setPixelRatio(nextDpr);
+          const width = this.container.clientWidth || window.innerWidth;
+          const height = this.container.clientHeight || window.innerHeight;
+          this.renderer.setSize(width, height, false);
+        } else if (this.adaptiveTier === 2) {
+          this.adaptiveDprScale = 0.72;
+          const nextDpr = Math.max(0.95, this.baseTargetDpr * this.adaptiveDprScale);
+          this.renderer.setPixelRatio(nextDpr);
+          const width = this.container.clientWidth || window.innerWidth;
+          const height = this.container.clientHeight || window.innerHeight;
+          this.renderer.setSize(width, height, false);
+          this.setShadowMapSize(isMobileDevice ? 768 : 1024);
+        }
+      }
+    } else {
+      this.perfSlowWindows = 0;
+    }
+  }
+
   private startLoop() {
     const tick = () => {
       if (this.disposed) return;
@@ -451,11 +531,19 @@ export class GameEngine {
       const now = performance.now();
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
-      const dt = Math.min(rawDt, 0.05);
 
-      const shouldRender = this.step(dt);
+      // Frame-delta smoothing eliminates 60Hz/120Hz mobile ProMotion micro-judder
+      const clampedDt = Math.max(0.001, Math.min(rawDt, 0.05));
+      if (rawDt > 0.08) {
+        this.smoothedDt = clampedDt;
+      } else {
+        this.smoothedDt = THREE.MathUtils.lerp(this.smoothedDt, clampedDt, 0.38);
+      }
+
+      const shouldRender = this.step(this.smoothedDt);
       if (shouldRender) {
         this.renderer.render(this.scene, this.camera);
+        this.updateAdaptivePerformance(rawDt);
       }
 
       if (this.isSoftwareGl) {
@@ -732,16 +820,6 @@ export class GameEngine {
     _hemiGndA.lerp(_hemiGndB, blend);
     this.hemiLight.groundColor.copy(_hemiGndA);
 
-    // Move directional shadow frustum & SkyDome with player along road curves
-    const pz = this.player.posZ;
-    const roadX = roadCenterXAt(pz - 10);
-    const isSunset = zone === 'sablettes' || (nextZone === 'sablettes' && blend > 0.45);
-    this.sunLight.position.set(roadX - 28, isSunset ? 20 : 38, pz - 24);
-    this.sunLight.target.position.set(roadX, terrainHeightAt(pz - 10), pz - 10);
-    this.sunLight.target.updateMatrixWorld();
-
-    this.rimLight.position.set(roadX + 22, 16, pz + 18);
-
     const sunElev = THREE.MathUtils.lerp(
       zone === 'sablettes' ? 0.14 : 0.34,
       nextZone === 'sablettes' ? 0.14 : 0.34,
@@ -750,13 +828,46 @@ export class GameEngine {
     const sunsetBlend =
       zone === 'sablettes' ? 1 - blend : nextZone === 'sablettes' ? blend : 0;
 
+    // Align directional sun & shadow frustum with visible SkyDome sun + texel-grid snapping (zero shimmer)
+    const pz = this.player.posZ;
+    const targetZ = pz - 12;
+    const roadX = roadCenterXAt(targetZ);
+    const groundY = terrainHeightAt(targetZ);
+
+    const shadowElev = THREE.MathUtils.clamp(sunElev + 0.14, 0.28, 0.48);
+    _sunDirVec.set(-0.52, shadowElev, -0.78).normalize();
+    _lightRight.crossVectors(_worldUp, _sunDirVec).normalize();
+    _lightUp.crossVectors(_sunDirVec, _lightRight).normalize();
+
+    _desiredTarget.set(roadX, groundY, targetZ);
+    const texelSize = (SHADOW_FRUSTUM_HALF * 2) / this.currentShadowSize;
+    const snapR = Math.round(_desiredTarget.dot(_lightRight) / texelSize) * texelSize;
+    const snapU = Math.round(_desiredTarget.dot(_lightUp) / texelSize) * texelSize;
+    const depthProj = _desiredTarget.dot(_sunDirVec);
+
+    _snappedTarget
+      .copy(_lightRight)
+      .multiplyScalar(snapR)
+      .addScaledVector(_lightUp, snapU)
+      .addScaledVector(_sunDirVec, depthProj);
+
+    this.sunLight.target.position.copy(_snappedTarget);
+    this.sunLight.position.copy(_snappedTarget).addScaledVector(_sunDirVec, 48);
+    this.sunLight.target.updateMatrixWorld();
+
+    // Rim/fill light tracks player corridor so coastal depth separation holds across every kilometer
+    this.rimLight.position.set(roadX + 24, groundY + 15, pz + 16);
+    this.rimLight.target.position.set(roadX, groundY + 1, pz - 6);
+    this.rimLight.target.updateMatrixWorld();
+
     this.skyDome.update(
       this.elapsed,
       this.camera.position,
       _zenithA,
       _skyColorA,
       _sunColorA,
-      sunElev
+      sunElev,
+      sunsetBlend
     );
     this.ocean.update(
       this.elapsed,

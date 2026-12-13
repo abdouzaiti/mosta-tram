@@ -14,6 +14,7 @@ import {
   HOVERBOARDS,
   LANE_POSITIONS,
 } from './GameState';
+import { textureLibrary } from '../world/ProceduralTextures';
 import { roadCenterXAt, roadCurveSlopeAt, terrainHeightAt } from '../world/MostaWorld';
 
 export class PlayerController {
@@ -61,17 +62,21 @@ export class PlayerController {
   private boardConfig: BoardConfig = HOVERBOARDS[0];
 
   constructor() {
-    // Contact shadow disc directly beneath runner
-    const shadowGeo = new THREE.CircleGeometry(0.62, 16);
+    // Soft radial contact shadow directly beneath runner
+    const shadowGeo = new THREE.PlaneGeometry(1.45, 1.45);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x09111c,
+      map: textureLibrary.getContactShadowTexture(),
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.72,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     this.shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-    this.shadowMesh.position.y = 0.03;
+    this.shadowMesh.position.y = 0.025;
+    this.shadowMesh.renderOrder = 3;
     this.root.add(this.shadowMesh);
 
     // Protective energy shield sphere
@@ -836,7 +841,8 @@ export class PlayerController {
     // Keep contact shadow glued to surface below player
     const shadowScale = THREE.MathUtils.clamp(1 - (this.posY - this.groundOffsetOverride) * 0.15, 0.45, 1);
     this.shadowMesh.scale.setScalar(shadowScale);
-    this.shadowMesh.position.y = -(this.posY - this.groundOffsetOverride) + 0.03;
+    (this.shadowMesh.material as THREE.MeshBasicMaterial).opacity = 0.72 * shadowScale;
+    this.shadowMesh.position.y = -(this.posY - this.groundOffsetOverride) + 0.025;
   }
 
   public dispose() {

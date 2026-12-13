@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { textureLibrary } from './ProceduralTextures';
 
 const TARGET_CAR_LENGTH = 4.25; // Real-world Fiat Tipo sedan length (~4.25m)
 
@@ -11,6 +12,31 @@ const isMobileDevice =
 let cachedTipoPrototype: THREE.Group | null = null;
 let loadPromise: Promise<boolean> | null = null;
 const readyListeners: Set<() => void> = new Set();
+
+let sharedCarShadowGeo: THREE.PlaneGeometry | null = null;
+let sharedCarShadowMat: THREE.MeshBasicMaterial | null = null;
+
+function createCarContactShadow(): THREE.Mesh {
+  if (!sharedCarShadowGeo) {
+    sharedCarShadowGeo = new THREE.PlaneGeometry(2.35, 4.75);
+    sharedCarShadowGeo.rotateX(-Math.PI / 2);
+  }
+  if (!sharedCarShadowMat) {
+    sharedCarShadowMat = new THREE.MeshBasicMaterial({
+      map: textureLibrary.getContactShadowTexture(),
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+  }
+  const m = new THREE.Mesh(sharedCarShadowGeo, sharedCarShadowMat);
+  m.position.y = 0.025;
+  m.renderOrder = 3;
+  return m;
+}
 
 export function onTipoModelReady(callback: () => void): () => void {
   if (cachedTipoPrototype) {
@@ -123,7 +149,7 @@ function createFallbackTipo(): THREE.Group {
     g.add(w);
   });
 
-  g.add(lower, cabin, glass, grille);
+  g.add(lower, cabin, glass, grille, createCarContactShadow());
   return g;
 }
 
@@ -180,7 +206,7 @@ export function preloadTipoModel(): Promise<boolean> {
             for (const m of mats) {
               if (m && 'envMapIntensity' in m) {
                 const std = m as THREE.MeshStandardMaterial;
-                std.envMapIntensity = 1.35;
+                std.envMapIntensity = 1.5;
                 optimizeTextureForDevice(std.map, maxTexSize);
               }
             }
@@ -188,7 +214,7 @@ export function preloadTipoModel(): Promise<boolean> {
         });
 
         const normalized = new THREE.Group();
-        normalized.add(wrapper);
+        normalized.add(wrapper, createCarContactShadow());
         cachedTipoPrototype = normalized;
 
         readyListeners.forEach((fn) => {

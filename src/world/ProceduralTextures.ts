@@ -453,6 +453,28 @@ class TextureLibrary {
     return tex;
   }
 
+  public getContactShadowTexture(): THREE.Texture {
+    const key = 'contact_shadow_radial';
+    if (this.cache.has(key)) return this.cache.get(key)!;
+
+    const size = 128;
+    const [canvas, ctx] = makeCanvas(size, size);
+    const cx = size / 2;
+    const grad = ctx.createRadialGradient(cx, cx, size * 0.06, cx, cx, size * 0.48);
+    grad.addColorStop(0, 'rgba(6, 12, 22, 0.78)');
+    grad.addColorStop(0.45, 'rgba(6, 12, 22, 0.42)');
+    grad.addColorStop(0.78, 'rgba(6, 12, 22, 0.12)');
+    grad.addColorStop(1, 'rgba(6, 12, 22, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.cache.set(key, tex);
+    return tex;
+  }
+
   public disposeAll() {
     this.cache.forEach((tex) => tex.dispose());
     this.cache.clear();
