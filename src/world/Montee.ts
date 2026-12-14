@@ -6,7 +6,12 @@ import {
   createMostaBuilding,
   createPalmTree,
 } from './BuildingGenerator';
-import { terrainHeightAt, terrainSlopeAt } from './MostaWorld';
+import {
+  getZoneLocalSeg,
+  placeInSegmentFrame,
+  terrainHeightAt,
+  terrainSlopeAt,
+} from './MostaWorld';
 import { textureLibrary } from './ProceduralTextures';
 
 const concreteMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.86 });
@@ -167,24 +172,21 @@ export function buildViaductDeckAndPiers(
   const centerZ = -segIndex * SEGMENT_LENGTH;
   const centerY = terrainHeightAt(centerZ);
 
-  // 8 conformed bridge deck & parapet bays (zero gap on climb/descent curves)
+  // 8 conformed bridge deck & parapet bays (zero gap along curved climb/descent)
   const bayCount = 8;
   const bayStep = SEGMENT_LENGTH / bayCount; // 5.5m
   for (let i = 0; i < bayCount; i++) {
     const dz = -SEGMENT_LENGTH / 2 + bayStep * (i + 0.5);
     const wz = centerZ + dz;
-    const localY = terrainHeightAt(wz) - centerY;
     const pitch = Math.atan(terrainSlopeAt(wz));
 
     const bay = getBridgeBayProto();
-    bay.position.set(0, localY, dz);
-    bay.rotation.x = pitch;
+    placeInSegmentFrame(bay, centerZ, 0, 0, dz, 0, pitch);
     container.add(bay);
 
     if (options.isApproach) {
       const abut = getAbutmentProto();
-      abut.position.set(0, localY, dz);
-      abut.rotation.x = pitch;
+      placeInSegmentFrame(abut, centerZ, 0, 0, dz, 0, pitch);
       container.add(abut);
     }
   }
@@ -192,32 +194,27 @@ export function buildViaductDeckAndPiers(
   // Heavy viaduct piers & arched highway streetlights
   [-11, 11].forEach((pz) => {
     const wz = centerZ + pz;
-    const localY = terrainHeightAt(wz) - centerY;
     const pitch = Math.atan(terrainSlopeAt(wz));
 
     if (!options.isApproach) {
       const pier = getViaductPierProto();
-      pier.position.set(0, localY, pz);
+      placeInSegmentFrame(pier, centerZ, 0, 0, pz);
       container.add(pier);
     }
 
     const lampL = createCoastalStreetlight(false);
-    lampL.position.set(-8.45, localY + 0.45, pz);
-    lampL.rotation.x = pitch;
+    placeInSegmentFrame(lampL, centerZ, -8.45, 0.45, pz, 0, pitch);
 
     const lampR = createCoastalStreetlight(true);
-    lampR.position.set(8.45, localY + 0.45, pz);
-    lampR.rotation.x = pitch;
+    placeInSegmentFrame(lampR, centerZ, 8.45, 0.45, pz, 0, pitch);
 
     container.add(lampL, lampR);
   });
 
   if (options.withGantry) {
     const gz = -12;
-    const wz = centerZ + gz;
-    const localY = terrainHeightAt(wz) - centerY;
     const gantry = getBridgeGantryProto();
-    gantry.position.set(0, localY, gz);
+    placeInSegmentFrame(gantry, centerZ, 0, 0, gz);
     container.add(gantry);
   }
 
@@ -254,7 +251,7 @@ export function buildViaductDeckAndPiers(
 }
 
 export function buildMonteeScenery(container: THREE.Group, segIndex: number) {
-  const localSeg = ((segIndex % 6) + 6) % 6;
+  const localSeg = getZoneLocalSeg('montee', segIndex);
   buildViaductDeckAndPiers(container, segIndex, {
     isApproach: localSeg === 0,
     withGantry: localSeg === 0,

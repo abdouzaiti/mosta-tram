@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { useGameStore } from '../store/useGameStore';
 import { createMediterraneanEnvironment } from '../world/MediterraneanEnv';
 import { MediterraneanOcean } from '../world/MediterraneanOcean';
-import { getZoneAtDistance, roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
+import { TrackPose, getZoneAtDistance, terrainHeightAt, trackPoseAt } from '../world/MostaWorld';
 import { setTextureMaxAnisotropy, textureLibrary } from '../world/ProceduralTextures';
 import { isAbdouReady, onAbdouModelReady } from '../world/AbdouModel';
 import { createBlueTram, isTramReady, onTramModelReady } from '../world/TramModel';
@@ -25,6 +25,8 @@ import { PlayerController } from './PlayerController';
 import { PowerUpManager } from './PowerUpManager';
 import { SegmentManager } from './SegmentManager';
 
+const _targetWorldPose: TrackPose = { wx: 0, wy: 0, wz: 0, yaw: 0, macroYaw: 0 };
+const _playerWorldPose: TrackPose = { wx: 0, wy: 0, wz: 0, yaw: 0, macroYaw: 0 };
 const _skyColorA = new THREE.Color();
 const _skyColorB = new THREE.Color();
 const _fogColorA = new THREE.Color();
@@ -831,16 +833,15 @@ export class GameEngine {
 
     // Align directional sun & shadow frustum with visible SkyDome sun + texel-grid snapping (zero shimmer)
     const pz = this.player.posZ;
-    const targetZ = pz - 12;
-    const roadX = roadCenterXAt(targetZ);
-    const groundY = terrainHeightAt(targetZ);
+    const targetPose = trackPoseAt(pz - 12, _targetWorldPose);
+    const playerWorldPose = trackPoseAt(pz, _playerWorldPose);
 
     const shadowElev = THREE.MathUtils.clamp(sunElev + 0.14, 0.28, 0.48);
     _sunDirVec.set(-0.52, shadowElev, -0.78).normalize();
     _lightRight.crossVectors(_worldUp, _sunDirVec).normalize();
     _lightUp.crossVectors(_sunDirVec, _lightRight).normalize();
 
-    _desiredTarget.set(roadX, groundY, targetZ);
+    _desiredTarget.set(targetPose.wx, targetPose.wy, targetPose.wz);
     const texelSize = (SHADOW_FRUSTUM_HALF * 2) / this.currentShadowSize;
     const snapR = Math.round(_desiredTarget.dot(_lightRight) / texelSize) * texelSize;
     const snapU = Math.round(_desiredTarget.dot(_lightUp) / texelSize) * texelSize;
@@ -856,9 +857,13 @@ export class GameEngine {
     this.sunLight.position.copy(_snappedTarget).addScaledVector(_sunDirVec, 48);
     this.sunLight.target.updateMatrixWorld();
 
-    // Rim/fill light tracks player corridor so coastal depth separation holds across every kilometer
-    this.rimLight.position.set(roadX + 24, groundY + 15, pz + 16);
-    this.rimLight.target.position.set(roadX, groundY + 1, pz - 6);
+    // Rim/fill light tracks player corridor in any road direction (coastal -Z or inland +X Arsa)
+    this.rimLight.position.set(
+      playerWorldPose.wx + 24,
+      playerWorldPose.wy + 15,
+      playerWorldPose.wz + 16
+    );
+    this.rimLight.target.position.set(targetPose.wx, targetPose.wy + 1, targetPose.wz);
     this.rimLight.target.updateMatrixWorld();
 
     this.skyDome.update(
@@ -873,7 +878,7 @@ export class GameEngine {
     updateStreetFlagsAtmosphere(this.elapsed, _sunDirVec, _sunColorA);
     this.ocean.update(
       this.elapsed,
-      pz,
+      playerWorldPose.wz,
       _zenithA,
       _skyColorA,
       _fogColorA,

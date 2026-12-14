@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LANE_POSITIONS, PowerUpType } from './GameState';
 import { ObstacleKind } from './ObstacleManager';
-import { roadCenterXAt, roadCurveSlopeAt, terrainHeightAt } from '../world/MostaWorld';
+import { TrackPose, terrainHeightAt, trackPoseAt } from '../world/MostaWorld';
 import { createIzemCanMesh } from '../world/IzemCanModel';
 
 export interface ActivePowerUpPickup {
@@ -150,6 +150,8 @@ export class PowerUpManager {
     this.typeQueue = [];
   }
 
+  private _puPose: TrackPose = { wx: 0, wy: 0, wz: 0, yaw: 0, macroYaw: 0 };
+
   public trySpawnNearRow(rowZ: number, occupiedLanes: Map<number, ObstacleKind>) {
     if (rowZ > this.nextSpawnZ) return;
 
@@ -162,11 +164,12 @@ export class PowerUpManager {
 
     const mesh = this.acquireMesh(type);
     const z = rowZ - 14;
-    const yaw = -Math.atan(roadCurveSlopeAt(z));
+    const pose = trackPoseAt(z, this._puPose);
+    const localX = LANE_POSITIONS[lane];
     mesh.position.set(
-      roadCenterXAt(z) + LANE_POSITIONS[lane] * Math.cos(yaw),
-      terrainHeightAt(z) + 1.2,
-      z
+      pose.wx + localX * Math.cos(pose.yaw),
+      pose.wy + 1.2,
+      pose.wz - localX * Math.sin(pose.yaw)
     );
     this.container.add(mesh);
     this.pickups.push({ type, lane, z, active: true, mesh });
@@ -192,10 +195,14 @@ export class PowerUpManager {
         continue;
       }
 
-      const py = terrainHeightAt(p.z) + 1.2 + Math.sin(elapsed * 4.5 + p.z) * 0.2;
+      const pose = trackPoseAt(p.z, this._puPose);
+      const py = pose.wy + 1.2 + Math.sin(elapsed * 4.5 + p.z) * 0.2;
       const localX = LANE_POSITIONS[p.lane];
-      const yaw = -Math.atan(roadCurveSlopeAt(p.z));
-      p.mesh.position.set(roadCenterXAt(p.z) + localX * Math.cos(yaw), py, p.z);
+      p.mesh.position.set(
+        pose.wx + localX * Math.cos(pose.yaw),
+        py,
+        pose.wz - localX * Math.sin(pose.yaw)
+      );
       p.mesh.rotation.y += dt * 2.4;
 
       const dx = playerX - localX;

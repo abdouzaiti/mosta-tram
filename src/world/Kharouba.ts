@@ -11,6 +11,7 @@ import {
   createKharoubaForestWallSegment,
   createKharoubaPortaille,
 } from './KharoubaPortaille';
+import { getZoneLocalSeg } from './MostaWorld';
 import { buildViaductDeckAndPiers } from './Montee';
 
 const cityPlazaMat = new THREE.MeshStandardMaterial({ color: 0xc8c3ba, roughness: 0.88 });
@@ -25,7 +26,7 @@ const moundGeo = new THREE.SphereGeometry(5.5, 10, 7);
 const shrubGeo = new THREE.IcosahedronGeometry(0.95, 1);
 
 export function buildKharoubaScenery(container: THREE.Group, segIndex: number) {
-  const localSeg = ((segIndex % 6) + 6) % 6;
+  const localSeg = getZoneLocalSeg('kharouba', segIndex);
 
   // Final 2 segments descend smoothly from the +10.5m plateau back to sea level
   if (localSeg >= 4) {

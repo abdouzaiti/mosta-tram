@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SEGMENT_LENGTH, TOTAL_CYCLE_SEGMENTS } from '../game/GameState';
+import { SEGMENT_LENGTH } from '../game/GameState';
 import {
   bakeAndMergeGroup,
   createBoulevardTree,
@@ -8,6 +8,8 @@ import {
 } from './BuildingGenerator';
 import { createAlgerianStreetFlagGarland } from './AlgerianStreetFlags';
 import { createEverestAcademyBuilding } from './EverestAcademyLandmark';
+import { createJame3BadrMonument } from './Jame3BadrLandmark';
+import { getZoneLocalSeg } from './MostaWorld';
 
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.7 });
 const wireMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
@@ -50,16 +52,23 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
   const stepZ = SEGMENT_LENGTH / 3;
   const signs = ['Café Mosta', 'Salon Moderne', 'Superette', 'Pharmacie Centrale'];
 
-  const hasEverestLeft = ((segIndex % 3) + 3) % 3 === 1;
-  // Last segment before Les Sablettes beachfront rond-point (segIndex 11 -> 12)
-  const isCoastApproach =
-    ((segIndex % TOTAL_CYCLE_SEGMENTS) + TOTAL_CYCLE_SEGMENTS) % TOTAL_CYCLE_SEGMENTS === 11;
+  const localSeg = getZoneLocalSeg('modern', segIndex);
+  const hasEverestLeft = ((segIndex % 3) + 3) % 3 === 1 && localSeg !== 2;
+  const hasJame3BadrRight = localSeg === 2;
+  // Last segment before Les Sablettes beachfront rond-point
+  const isCoastApproach = localSeg === 5;
 
   if (!isCoastApproach) {
     const urbanApron = new THREE.Mesh(urbanGroundGeo, urbanGroundMat);
     urbanApron.position.set(-37.8, -0.1, 0);
     urbanApron.receiveShadow = true;
     container.add(urbanApron);
+    if (hasJame3BadrRight) {
+      const rightApron = new THREE.Mesh(urbanGroundGeo, urbanGroundMat);
+      rightApron.position.set(44.5, -0.1, 0);
+      rightApron.receiveShadow = true;
+      container.add(rightApron);
+    }
   } else {
     // Keep urban backing on first half (+Z) before opening onto the Sablettes roundabout & sea
     const halfApron = new THREE.Mesh(urbanHalfGroundGeo, urbanGroundMat);
@@ -91,17 +100,31 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
       container.add(bL);
     }
 
-    const bR = createMostaBuilding({
-      width: 11.8,
-      depth: 8.0,
-      height: 13.5 + ((seed + 1) % 3) * 1.6,
-      style: rightFrench ? 'french' : 'modern',
-      wallColor: rightFrench ? (seed % 2 === 0 ? 'cream' : 'butter') : 'white',
-      signLabel: i === 0 ? signs[(seed + 1) % signs.length] : undefined,
-    });
-    bR.rotation.y = -Math.PI / 2;
-    bR.position.set(11.4, 0, zPos);
-    container.add(bR);
+    if (!hasJame3BadrRight) {
+      const bR = createMostaBuilding({
+        width: 11.8,
+        depth: 8.0,
+        height: 13.5 + ((seed + 1) % 3) * 1.6,
+        style: rightFrench ? 'french' : 'modern',
+        wallColor: rightFrench ? (seed % 2 === 0 ? 'cream' : 'butter') : 'white',
+        signLabel: i === 0 ? signs[(seed + 1) % signs.length] : undefined,
+      });
+      bR.rotation.y = -Math.PI / 2;
+      bR.position.set(11.4, 0, zPos);
+      container.add(bR);
+    } else {
+      // Classic Centre-Ville Haussmann skyline rising behind Jame3 Badr's marble esplanade
+      const bgFrench = createMostaBuilding({
+        width: 13.6,
+        depth: 8.4,
+        height: 16.5 + (i % 2) * 2.2,
+        style: 'french',
+        wallColor: i % 2 === 0 ? 'cream' : 'butter',
+      });
+      bgFrench.rotation.y = -Math.PI / 2;
+      bgFrench.position.set(43.2, 0, zPos);
+      container.add(bgFrench);
+    }
   }
 
   if (hasEverestLeft) {
@@ -109,6 +132,11 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
     everest.rotation.y = Math.PI / 2;
     everest.position.set(-12.6, 0, 0);
     container.add(everest);
+  }
+
+  if (hasJame3BadrRight) {
+    const jame3Badr = createJame3BadrMonument();
+    container.add(jame3Badr);
   }
 
   container.add(getCatenarySystem());
@@ -124,10 +152,12 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
       container.add(treeL);
     }
 
-    const treeR = createBoulevardTree();
-    treeR.position.set(6.3, 0, tz);
-    treeR.rotation.y = Math.PI;
-    container.add(treeR);
+    if (!hasJame3BadrRight) {
+      const treeR = createBoulevardTree();
+      treeR.position.set(6.3, 0, tz);
+      treeR.rotation.y = Math.PI;
+      container.add(treeR);
+    }
   });
 
   if (!hasEverestLeft) {
@@ -136,9 +166,11 @@ export function buildModernScenery(container: THREE.Group, segIndex: number) {
     container.add(lampL);
   }
 
-  const lampR = createCoastalStreetlight(true);
-  lampR.position.set(5.05, 0, 0);
-  container.add(lampR);
+  if (!hasJame3BadrRight) {
+    const lampR = createCoastalStreetlight(true);
+    lampR.position.set(5.05, 0, 0);
+    container.add(lampR);
+  }
 
   // Hanging single-line Algerian street flags strung between upper Centre Ville facades (cleanly above 6.1m catenary)
   const flagVariant = ((Math.abs(segIndex) % 3) as 0 | 1 | 2);

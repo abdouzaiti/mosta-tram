@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SEA_LEVEL, TOTAL_CYCLE_METERS } from './MostaWorld';
+import { CYCLE_ADVANCE_Z, SEA_LEVEL } from './MostaWorld';
 
 const OCEAN_WIDTH = 377;
 const OCEAN_LENGTH = 640;
@@ -38,7 +38,7 @@ export class MediterraneanOcean {
         uFogFar: { value: 260.0 },
         uSunColor: { value: new THREE.Color(0xfff1cf) },
         uSunDir: { value: new THREE.Vector3(-0.46, 0.34, -0.85).normalize() },
-        uCycleLen: { value: TOTAL_CYCLE_METERS },
+        uCycleLen: { value: CYCLE_ADVANCE_Z },
         uSeaLevel: { value: SEA_LEVEL },
       },
       vertexShader: /* glsl */ `

@@ -4,10 +4,9 @@ import { LANE_POSITIONS } from './GameState';
 import { bakeAndMergeGroup } from '../world/BuildingGenerator';
 import {
   TOTAL_CYCLE_METERS,
-  roadCenterXAt,
-  roadCurveSlopeAt,
-  terrainHeightAt,
+  TrackPose,
   terrainSlopeAt,
+  trackPoseAt,
 } from '../world/MostaWorld';
 import { createBlueTram, getTramMetrics, onTramModelReady } from '../world/TramModel';
 import { createParkedTipo } from '../world/TipoModel';
@@ -156,6 +155,7 @@ export class ObstacleManager {
   private hasSpawnedEarlyTipo = false;
   private lastSpawnedRoundabout1Cycle = -1;
   private lastSpawnedRoundabout2Cycle = -1;
+  private lastSpawnedRoundabout3Cycle = -1;
   private unsubTramReady: () => void;
 
   constructor() {
@@ -244,6 +244,7 @@ export class ObstacleManager {
     this.hasSpawnedEarlyTipo = false;
     this.lastSpawnedRoundabout1Cycle = -1;
     this.lastSpawnedRoundabout2Cycle = -1;
+    this.lastSpawnedRoundabout3Cycle = -1;
   }
 
   public spawnObstacle(
@@ -323,13 +324,18 @@ export class ObstacleManager {
     return obs;
   }
 
+  private _obsPose: TrackPose = { wx: 0, wy: 0, wz: 0, yaw: 0, macroYaw: 0 };
+
   private syncObstacleTransform(obs: ActiveObstacle) {
-    const y = terrainHeightAt(obs.z);
+    const pose = trackPoseAt(obs.z, this._obsPose);
     const slope = terrainSlopeAt(obs.z);
-    const yaw = -Math.atan(roadCurveSlopeAt(obs.z));
-    const wx = roadCenterXAt(obs.z) + LANE_POSITIONS[obs.lane] * Math.cos(yaw);
-    obs.mesh.position.set(wx, y, obs.z);
-    obs.mesh.rotation.set(Math.atan(slope), yaw, 0, 'YXZ');
+    const lat = LANE_POSITIONS[obs.lane];
+    obs.mesh.position.set(
+      pose.wx + lat * Math.cos(pose.yaw),
+      pose.wy,
+      pose.wz - lat * Math.sin(pose.yaw)
+    );
+    obs.mesh.rotation.set(Math.atan(slope), pose.yaw, 0, 'YXZ');
   }
 
   private isLaneClearAheadForMovingTram(lane: number, spawnZ: number): boolean {
@@ -417,11 +423,23 @@ export class ObstacleManager {
         continue;
       }
 
-      // No tramways from start of Sablettes (w=506) through Corniche (770..1298) to end of Salamandre (1562)
+      // Reserve clear roundabout passage at the end of Salamandre (w = 1542m) + clear 90° virage (w = 1552..1584m)
+      const roundZ3 = -(cursorCycle * TOTAL_CYCLE_METERS + 1542);
+      if (this.spawnCursorZ <= roundZ3 + 34 && this.spawnCursorZ >= roundZ3 - 44) {
+        if (cursorCycle > this.lastSpawnedRoundabout3Cycle) {
+          this.lastSpawnedRoundabout3Cycle = cursorCycle;
+          this.spawnObstacle('rondpoint', 1, roundZ3);
+          onRowSpawned(roundZ3, new Map([[1, 'rondpoint']]));
+        }
+        this.spawnCursorZ = roundZ3 - 46;
+        continue;
+      }
+
+      // No tramways from Sablettes (w=506) through Corniche, Salamandre & El Arsa (to Montée approach at w=1792)
       const cursorWrapped =
         ((Math.max(0, -this.spawnCursorZ) % TOTAL_CYCLE_METERS) + TOTAL_CYCLE_METERS) %
         TOTAL_CYCLE_METERS;
-      const allowTrams = cursorWrapped < 486 || cursorWrapped > 1612;
+      const allowTrams = cursorWrapped < 486 || cursorWrapped > 1795;
 
       const rowMap = new Map<number, ObstacleKind>();
       const patternRoll = Math.random();

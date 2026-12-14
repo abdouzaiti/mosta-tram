@@ -15,7 +15,7 @@ import {
   LANE_POSITIONS,
 } from './GameState';
 import { textureLibrary } from '../world/ProceduralTextures';
-import { roadCenterXAt, roadCurveSlopeAt, terrainHeightAt } from '../world/MostaWorld';
+import { TrackPose, terrainHeightAt, trackPoseAt } from '../world/MostaWorld';
 
 export class PlayerController {
   public readonly root = new THREE.Group();
@@ -1109,11 +1109,16 @@ export class PlayerController {
     }
   }
 
+  private _poseScratch: TrackPose = { wx: 0, wy: 0, wz: 0, yaw: 0, macroYaw: 0 };
+
   private syncTransform() {
-    const terrainY = terrainHeightAt(this.posZ);
-    const curveX = roadCenterXAt(this.posZ);
-    this.root.position.set(curveX + this.posX, terrainY + this.posY, this.posZ);
-    this.root.rotation.y = -Math.atan(roadCurveSlopeAt(this.posZ));
+    const pose = trackPoseAt(this.posZ, this._poseScratch);
+    this.root.position.set(
+      pose.wx + this.posX * Math.cos(pose.yaw),
+      pose.wy + this.posY,
+      pose.wz - this.posX * Math.sin(pose.yaw)
+    );
+    this.root.rotation.y = pose.yaw;
     // Keep contact shadow glued to surface below player
     const shadowScale = THREE.MathUtils.clamp(1 - (this.posY - this.groundOffsetOverride) * 0.15, 0.45, 1);
     this.shadowMesh.scale.setScalar(shadowScale);

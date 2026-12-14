@@ -2,11 +2,22 @@ import * as THREE from 'three';
 import { SEGMENT_LENGTH } from '../game/GameState';
 import {
   bakeAndMergeGroup,
-  createMostaBuilding,
   createPalmTree,
 } from './BuildingGenerator';
-import { SEA_LEVEL, terrainHeightAt, terrainSlopeAt } from './MostaWorld';
-import { createSalamandreMuralBuilding } from './SalamandreLandmark';
+import {
+  SEA_LEVEL,
+  getZoneLocalSeg,
+  terrainHeightAt,
+  terrainSlopeAt,
+} from './MostaWorld';
+import {
+  createDeliziaPizzaBuilding,
+  createSalamandreCornicheApartment,
+  createSalamandreMuralBuilding,
+  createSalamandreRondPoint,
+  getCornicheAlleyGroundMesh,
+} from './SalamandreLandmark';
+import { createSalamandrePort } from './SalamandrePort';
 
 const SEG_BAYS = 4;
 const BAY_LEN = SEGMENT_LENGTH / SEG_BAYS; // 11.0m modular corniche bays
@@ -185,6 +196,12 @@ let boatProto: THREE.Group | null = null;
 let kioskProto: THREE.Group | null = null;
 let buntingProto: THREE.Group | null = null;
 let waterlineRocksProto: THREE.Group | null = null;
+let bayProtoRoundabout: THREE.Group | null = null;
+let salRoundaboutPlazaProto: THREE.Group | null = null;
+
+const salPlazaAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x343a43, roughness: 0.92 });
+const salLaneWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 });
+const salPlazaSidewalkMat = new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.85 });
 
 let breakwaterGeo: THREE.BoxGeometry | null = null;
 
@@ -204,50 +221,62 @@ function getBreakwaterGeo(): THREE.BoxGeometry {
  * - Iconic sculpted grey C-curved stanchions + 3 silver horizontal seawall rails (-19.05)
  * - Sloped reddish-ochre & dark wet basalt riprap armor boulders (-19.6..-24.6)
  */
-function getCornicheBayProto(withStairs: boolean): THREE.Group {
+function getCornicheBayProto(withStairs: boolean, cutoutForRoundabout = false): THREE.Group {
   ensureSalamandreTextures();
-  if (withStairs && bayProtoStairs) return bayProtoStairs.clone(true);
-  if (!withStairs && bayProtoPlain) return bayProtoPlain.clone(true);
+  if (!cutoutForRoundabout) {
+    if (withStairs && bayProtoStairs) return bayProtoStairs.clone(true);
+    if (!withStairs && bayProtoPlain) return bayProtoPlain.clone(true);
+  } else if (bayProtoRoundabout) {
+    return bayProtoRoundabout.clone(true);
+  }
 
   const g = new THREE.Group();
   const len = BAY_LEN;
 
-  // 1. Red & white painted road curb cap replacing left curb (-4.86)
-  const rwCurb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, len), redWhiteCurbMat);
-  rwCurb.position.set(-4.86, 0.04, 0);
-  rwCurb.receiveShadow = true;
-  g.add(rwCurb);
+  // 1. Red & white painted road curb cap replacing left curb (-4.86) unless recessed for roundabout
+  if (!cutoutForRoundabout) {
+    const rwCurb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, len), redWhiteCurbMat);
+    rwCurb.position.set(-4.86, 0.04, 0);
+    rwCurb.receiveShadow = true;
+    g.add(rwCurb);
+  }
 
   // 2. Upper Promenade Band (-5.02 .. -14.25, top y = +0.16)
-  // Cream stone border strips framing a central dark-slate tiled bay (zero coplanar overlap)
-  const roadEdgeCream = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.26, len), creamStoneMat);
-  roadEdgeCream.position.set(-5.795, 0.03, 0);
-  roadEdgeCream.receiveShadow = true;
-  g.add(roadEdgeCream);
+  // On roundabout middle bays (b = 1, 2), recess inner edge to -7.45 so widened intersection fits flush
+  if (!cutoutForRoundabout) {
+    const roadEdgeCream = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.26, len), creamStoneMat);
+    roadEdgeCream.position.set(-5.795, 0.03, 0);
+    roadEdgeCream.receiveShadow = true;
+    g.add(roadEdgeCream);
+  }
 
   const seaEdgeCream = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.26, len), creamStoneMat);
   seaEdgeCream.position.set(-13.725, 0.03, 0);
   seaEdgeCream.receiveShadow = true;
   g.add(seaEdgeCream);
 
+  const slateInnerX = cutoutForRoundabout ? -7.45 : -6.575;
+  const slateWidth = slateInnerX - -13.195;
+  const slateCenterX = (slateInnerX + -13.195) * 0.5;
+
   [-BAY_LEN / 2 + 0.58, BAY_LEN / 2 - 0.58].forEach((bz) => {
-    const crossCream = new THREE.Mesh(new THREE.BoxGeometry(6.62, 0.26, 1.16), creamStoneMat);
-    crossCream.position.set(-9.885, 0.03, bz);
+    const crossCream = new THREE.Mesh(new THREE.BoxGeometry(slateWidth, 0.26, 1.16), creamStoneMat);
+    crossCream.position.set(slateCenterX, 0.03, bz);
     crossCream.receiveShadow = true;
     g.add(crossCream);
   });
 
   const slateBay = new THREE.Mesh(
-    new THREE.BoxGeometry(6.62, 0.26, BAY_LEN - 2.32),
+    new THREE.BoxGeometry(slateWidth, 0.26, BAY_LEN - 2.32),
     darkSlateMat
   );
-  slateBay.position.set(-9.885, 0.032, 0);
+  slateBay.position.set(slateCenterX, 0.032, 0);
   slateBay.receiveShadow = true;
   g.add(slateBay);
 
   // Dark square palm tree-grate collar centered in each dark slate bay
   const treeGrate = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.06, 1.22), darkGrateMat);
-  treeGrate.position.set(-9.885, 0.17, 0);
+  treeGrate.position.set(cutoutForRoundabout ? -10.3 : -9.885, 0.17, 0);
   g.add(treeGrate);
 
   // 3. Sculpted Seafoam-Aqua Curved Amphitheater Retaining Ledge (-14.1 .. -15.3)
@@ -366,12 +395,153 @@ function getCornicheBayProto(withStairs: boolean): THREE.Group {
   }
 
   const baked = bakeAndMergeGroup(g);
-  if (withStairs) {
+  if (cutoutForRoundabout) {
+    bayProtoRoundabout = baked;
+  } else if (withStairs) {
     bayProtoStairs = baked;
   } else {
     bayProtoPlain = baked;
   }
   return baked.clone(true);
+}
+
+/**
+ * Widened asphalt roundabout plaza centered at (0, 0, -2.0) for the end of Salamandre:
+ * - Covers roundabout radius (7.3m) cleanly with white dashed lane rings & approach crosswalks
+ * - Red & white outer curbs curving gracefully around the ship monument
+ * - Flush non-overlapping aprons connecting to both coastal promenade and right urban sidewalk
+ */
+function getSalamandreRoundaboutPlazaProto(): THREE.Group {
+  ensureSalamandreTextures();
+  if (salRoundaboutPlazaProto) return salRoundaboutPlazaProto.clone(true);
+
+  const g = new THREE.Group();
+  const centerZ = -2.0;
+  const plazaR = 7.3;
+  const curbMidR = 7.42;
+  const halfRoadCurbX = 4.86;
+  const dzMeet = Math.sqrt(plazaR * plazaR - halfRoadCurbX * halfRoadCurbX);
+  const thetaMeet = Math.atan2(halfRoadCurbX, dzMeet);
+
+  const plazaDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(plazaR, plazaR + 0.14, 0.068, 48),
+    salPlazaAsphaltMat
+  );
+  plazaDisc.position.set(0, 0.0, centerZ);
+  plazaDisc.receiveShadow = true;
+  g.add(plazaDisc);
+
+  [3.35, 5.25].forEach((ringR, rIdx) => {
+    const dashes = rIdx === 0 ? 16 : 22;
+    for (let i = 0; i < dashes; i++) {
+      const a = (i / dashes) * Math.PI * 2;
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.01, 0.78), salLaneWhiteMat);
+      dash.position.set(Math.sin(a) * ringR, 0.036, centerZ + Math.cos(a) * ringR);
+      dash.rotation.y = a + Math.PI / 2;
+      g.add(dash);
+    }
+  });
+
+  [centerZ + plazaR + 0.45, centerZ - plazaR - 0.45].forEach((cz) => {
+    for (let sx = -3.6; sx <= 3.6; sx += 0.9) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.01, 1.3), salLaneWhiteMat);
+      stripe.position.set(sx, 0.024, cz);
+      g.add(stripe);
+    }
+  });
+
+  const arcSteps = 12;
+  const startAngle = thetaMeet;
+  const endAngle = Math.PI - thetaMeet;
+  const stepAngle = (endAngle - startAngle) / arcSteps;
+  const chordLen = 2 * curbMidR * Math.sin(stepAngle * 0.5) + 0.05;
+
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < arcSteps; i++) {
+      const a = startAngle + (i + 0.5) * stepAngle;
+      const curbSeg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.3, chordLen),
+        redWhiteCurbMat
+      );
+      curbSeg.position.set(
+        side * Math.sin(a) * curbMidR,
+        0.04,
+        centerZ + Math.cos(a) * curbMidR
+      );
+      curbSeg.rotation.y = side > 0 ? a : -a;
+      curbSeg.receiveShadow = true;
+      g.add(curbSeg);
+    }
+
+    const frontStart = centerZ + dzMeet;
+    const frontLen = 22.0 - frontStart;
+    const frontCurb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.3, frontLen),
+      redWhiteCurbMat
+    );
+    frontCurb.position.set(side * halfRoadCurbX, 0.04, frontStart + frontLen * 0.5);
+    frontCurb.receiveShadow = true;
+    g.add(frontCurb);
+
+    const backEnd = centerZ - dzMeet;
+    const backStop = -12.0; // Clear end of segment (-12..-22) where the 90° right virage bends toward El Arsa
+    const backLen = Math.max(0.4, backEnd - backStop);
+    const backCurb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.3, backLen),
+      redWhiteCurbMat
+    );
+    backCurb.position.set(side * halfRoadCurbX, 0.04, backStop + backLen * 0.5);
+    backCurb.receiveShadow = true;
+    g.add(backCurb);
+  }
+
+  const outerCurbR = 7.58;
+  const outerX = 5.02;
+  const dzOuterMeet = Math.sqrt(outerCurbR * outerCurbR - outerX * outerX);
+  const thetaOuterStart = Math.atan2(outerX, dzOuterMeet);
+  const thetaOuterEnd = Math.PI - thetaOuterStart;
+
+  const leftShape = new THREE.Shape();
+  leftShape.moveTo(-7.45, -11.0);
+  leftShape.lineTo(-outerX, -11.0);
+  leftShape.lineTo(-outerX, centerZ - dzOuterMeet);
+  for (let i = 0; i <= 16; i++) {
+    const a = thetaOuterEnd - (i / 16) * (thetaOuterEnd - thetaOuterStart);
+    leftShape.lineTo(-Math.sin(a) * outerCurbR, centerZ + Math.cos(a) * outerCurbR);
+  }
+  leftShape.lineTo(-outerX, 11.0);
+  leftShape.lineTo(-7.45, 11.0);
+  leftShape.closePath();
+
+  const leftGeo = new THREE.ExtrudeGeometry(leftShape, { depth: 0.28, bevelEnabled: false });
+  leftGeo.rotateX(Math.PI / 2);
+  leftGeo.translate(0, 0.16, 0);
+  const leftApron = new THREE.Mesh(leftGeo, creamStoneMat);
+  leftApron.receiveShadow = true;
+  g.add(leftApron);
+
+  const rightShape = new THREE.Shape();
+  rightShape.moveTo(outerX, -12.0);
+  rightShape.lineTo(10.2, -12.0);
+  rightShape.lineTo(10.2, 22.0);
+  rightShape.lineTo(outerX, 22.0);
+  rightShape.lineTo(outerX, centerZ + dzOuterMeet);
+  for (let i = 0; i <= 16; i++) {
+    const a = thetaOuterStart + (i / 16) * (thetaOuterEnd - thetaOuterStart);
+    rightShape.lineTo(Math.sin(a) * outerCurbR, centerZ + Math.cos(a) * outerCurbR);
+  }
+  rightShape.lineTo(outerX, -12.0);
+  rightShape.closePath();
+
+  const rightGeo = new THREE.ExtrudeGeometry(rightShape, { depth: 0.28, bevelEnabled: false });
+  rightGeo.rotateX(Math.PI / 2);
+  rightGeo.translate(0, 0.16, 0);
+  const rightSidewalk = new THREE.Mesh(rightGeo, salPlazaSidewalkMat);
+  rightSidewalk.receiveShadow = true;
+  g.add(rightSidewalk);
+
+  salRoundaboutPlazaProto = bakeAndMergeGroup(g);
+  return salRoundaboutPlazaProto.clone(true);
 }
 
 /**
@@ -595,8 +765,31 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
   ensureSalamandreTextures();
   const segCenterZ = -segIndex * SEGMENT_LENGTH;
   const segBaseY = terrainHeightAt(segCenterZ);
-  const localSeg = ((segIndex % 6) + 6) % 6;
+  const localSeg = getZoneLocalSeg('salamandre', segIndex);
   const seaLocalY = SEA_LEVEL - segBaseY;
+  const isEndRoundabout = localSeg === 5;
+
+  // 0. Iconic Rond-Point du Bateau at the end of Salamandre (localSeg === 5)
+  if (isEndRoundabout) {
+    const rpWorldZ = segCenterZ - 2.0;
+    const rpDy = terrainHeightAt(rpWorldZ) - segBaseY;
+    const rpSlope = terrainSlopeAt(rpWorldZ);
+
+    const plaza = getSalamandreRoundaboutPlazaProto();
+    plaza.position.set(0, rpDy, 0);
+    plaza.rotation.x = rpSlope;
+    container.add(plaza);
+
+    const boatMonument = createSalamandreRondPoint();
+    boatMonument.position.set(0, rpDy + 0.032, -2.0);
+    boatMonument.rotation.x = rpSlope;
+    container.add(boatMonument);
+
+    // Real Port de Mostaganem (rock-locked breakwaters, twin lighthouses, chalutiers & botiyat)
+    const port = createSalamandrePort();
+    port.position.set(0, seaLocalY, 0);
+    container.add(port);
+  }
 
   // 1. Modular 2-tier Corniche Bays conforming cleanly to road hills
   for (let b = 0; b < SEG_BAYS; b++) {
@@ -605,21 +798,33 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
     const dy = terrainHeightAt(worldZ) - segBaseY;
     const slope = terrainSlopeAt(worldZ);
 
-    const withStairs = (localSeg + b) % 2 === 1 && b % 2 === 1;
-    const bay = getCornicheBayProto(withStairs);
+    const isRoundaboutMidBay = isEndRoundabout && (b === 1 || b === 2);
+    const withStairs = !isRoundaboutMidBay && (localSeg + b) % 2 === 1 && b % 2 === 1;
+    const bay = getCornicheBayProto(withStairs, isRoundaboutMidBay);
     bay.position.set(0, dy, bayZ);
     bay.rotation.x = slope;
     container.add(bay);
 
-    // Wet coastal armor boulders anchored right at true world SEA_LEVEL so waves break against them
-    const wlRocks = getWaterlineRocksProto();
-    wlRocks.position.set(0, seaLocalY, bayZ);
-    container.add(wlRocks);
+    // Wet coastal armor boulders anchored right at true world SEA_LEVEL (replaced by long L-Port on segs 4 & 5)
+    if (localSeg < 4) {
+      const wlRocks = getWaterlineRocksProto();
+      wlRocks.position.set(0, seaLocalY, bayZ);
+      container.add(wlRocks);
+    }
+
+    // Dark urban alley paving behind +X buildings (skip end roundabout so 90° turn stays unobstructed)
+    if (!isEndRoundabout) {
+      const alleyGround = getCornicheAlleyGroundMesh();
+      alleyGround.position.y = dy - 0.02;
+      alleyGround.position.z = bayZ;
+      alleyGround.rotation.x = slope;
+      container.add(alleyGround);
+    }
 
     // Tall straight Date Palm standing inside every dark-slate promenade bay
     const palmH = 10.4 + ((segIndex + b) % 2) * 1.1;
     const palm = createPalmTree(palmH);
-    palm.position.set(-9.85, dy + 0.16, bayZ);
+    palm.position.set(isRoundaboutMidBay ? -10.3 : -9.85, dy + 0.16, bayZ);
     container.add(palm);
 
     // Signature twin-arm V-shaped modern streetlamp seated between palm bays
@@ -631,8 +836,8 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
     container.add(vLamp);
   }
 
-  // 2. Sea-level pier, moored boats & distant breakwater (ocean is single continuous mesh in GameEngine)
-  if (localSeg % 2 === 1) {
+  // 2. Sea-level pier, moored boats & distant breakwater (replaced by full harbor on end segment)
+  if (localSeg % 2 === 1 && !isEndRoundabout) {
     const pier = getCoastalPierProto();
     pier.position.set(0, seaLocalY + 1.15, 0);
     container.add(pier);
@@ -647,7 +852,7 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
   }
 
   // Distant harbour breakwater wall silhouette visible out across the horizon (photo 3)
-  if (localSeg === 1 || localSeg === 2 || localSeg === 4) {
+  if (localSeg === 1 || localSeg === 2) {
     const breakwater = new THREE.Mesh(getBreakwaterGeo(), jettyDarkMat);
     breakwater.position.set(-84, seaLocalY + 0.55, 0);
     container.add(breakwater);
@@ -662,49 +867,75 @@ export function buildSalamandreScenery(container: THREE.Group, segIndex: number)
     });
   }
 
-  // 3. Right-Side (+X) Salamandre Seafront Urban Architecture + Iconic Lighthouse Mural
-  const hasLandmark = localSeg === 1 || localSeg === 4;
+  // 3. Right-Side (+X) Salamandre Corniche Buildings, Delizia Pizza & Lighthouse Mural
+  const hasMuralLandmark = localSeg === 1 || localSeg === 4;
+  const hasDeliziaLandmark = localSeg === 2;
   const stepZ = SEGMENT_LENGTH / 3;
-  const signs = ['Glacier Salamandre', 'Café La Brise', 'Resto El Mourjane'];
 
-  for (let i = 0; i < 3; i++) {
-    if (hasLandmark && i > 0) continue;
-    const zPos = -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
-    const colors: ('ochre' | 'sand' | 'cream')[] = ['ochre', 'sand', 'cream'];
-    const bR = createMostaBuilding({
-      width: 11.6,
-      depth: 7.6,
-      height: 11.5 + ((segIndex + i) % 3) * 2.4,
-      style: 'coastal',
-      wallColor: colors[(segIndex + i) % colors.length],
-      signLabel: i === 1 ? signs[Math.abs(segIndex) % signs.length] : undefined,
-    });
-    bR.rotation.y = -Math.PI / 2;
-    bR.position.set(11.6, 0, zPos);
-    container.add(bR);
+  if (hasDeliziaLandmark) {
+    // Hero panoramic corniche block: Teal-loggia left block -> Alley -> Delizia Pizza & Panama -> Alley -> Café La Corniche
+    const leftBlock = createSalamandreCornicheApartment(1, 10.6);
+    leftBlock.position.set(13.4, terrainHeightAt(segCenterZ - 16.6) - segBaseY, -16.6);
+    container.add(leftBlock);
+
+    const deliziaBuilding = createDeliziaPizzaBuilding();
+    deliziaBuilding.position.set(13.5, terrainHeightAt(segCenterZ - 3.9) - segBaseY, 0);
+    container.add(deliziaBuilding);
+
+    const rightBlock = createSalamandreCornicheApartment(0, 10.6);
+    rightBlock.position.set(13.4, terrainHeightAt(segCenterZ + 16.6) - segBaseY, 16.6);
+    container.add(rightBlock);
+  } else {
+    for (let i = 0; i < 3; i++) {
+      if (hasMuralLandmark && i > 0) continue;
+      // Leave inside-right corner (-14.7m) open on localSeg 5 for the 90° Right Virage into El Arsa
+      if (isEndRoundabout && i === 0) continue;
+      const zPos = hasMuralLandmark ? -15.2 : -SEGMENT_LENGTH / 2 + stepZ * (i + 0.5);
+      const dyR = terrainHeightAt(segCenterZ + zPos) - segBaseY;
+      const variant = (Math.abs(segIndex + i) % 3) as 0 | 1 | 2;
+      const bR = createSalamandreCornicheApartment(variant, 12.8);
+      bR.position.set(isEndRoundabout ? 15.4 : 13.4, dyR, zPos);
+      container.add(bR);
+    }
+
+    if (hasMuralLandmark) {
+      const muralBuilding = createSalamandreMuralBuilding();
+      muralBuilding.position.set(12.3, terrainHeightAt(segCenterZ + 3.0) - segBaseY, 3.0);
+      container.add(muralBuilding);
+
+      const kiosk = getSalamandreKiosk();
+      kiosk.position.set(7.4, terrainHeightAt(segCenterZ - 15.5) - segBaseY + 0.16, -15.5);
+      container.add(kiosk);
+    }
   }
 
-  if (hasLandmark) {
-    const muralBuilding = createSalamandreMuralBuilding();
-    muralBuilding.position.set(12.3, 0, 3.0);
-    container.add(muralBuilding);
-
-    const kiosk = getSalamandreKiosk();
-    kiosk.position.set(7.4, 0.16, -15.5);
-    container.add(kiosk);
-  }
-
-  // City-side curb lighting & palm accents
-  [-11.0, 11.0].forEach((lz) => {
+  // City-side curb lighting & palm accents (spaced clear of Delizia carpet/signage, widened roundabout & 90° right virage)
+  const lampZOffsets = isEndRoundabout ? [-8.0, 16.0] : [-11.0, 11.0];
+  lampZOffsets.forEach((lz) => {
     const dyR = terrainHeightAt(segCenterZ + lz) - segBaseY;
     const sLamp = getCornicheSingleStreetlight();
-    sLamp.position.set(5.15, dyR + 0.16, lz);
+    sLamp.position.set(isEndRoundabout && lz < 0 ? 7.8 : 5.15, dyR + 0.16, lz);
     container.add(sLamp);
   });
 
-  const palmR = createPalmTree(9.2);
-  palmR.position.set(6.5, 0.16, hasLandmark ? -5.5 : 0);
-  container.add(palmR);
+  if (isEndRoundabout) {
+    [13.5].forEach((pz) => {
+      const palmR = createPalmTree(9.2);
+      palmR.position.set(7.4, terrainHeightAt(segCenterZ + pz) - segBaseY + 0.16, pz);
+      container.add(palmR);
+    });
+  } else if (hasDeliziaLandmark) {
+    [-11.2, 11.2].forEach((pz) => {
+      const palmR = createPalmTree(9.4);
+      palmR.position.set(6.05, terrainHeightAt(segCenterZ + pz) - segBaseY + 0.16, pz);
+      container.add(palmR);
+    });
+  } else {
+    const pz = hasMuralLandmark ? -5.5 : 0;
+    const palmR = createPalmTree(9.2);
+    palmR.position.set(6.5, terrainHeightAt(segCenterZ + pz) - segBaseY + 0.16, pz);
+    container.add(palmR);
+  }
 }
 
 export function disposeSalamandreCache() {
@@ -721,6 +952,10 @@ export function disposeSalamandreCache() {
   bayProtoPlain = null;
   disposeGroup(bayProtoStairs);
   bayProtoStairs = null;
+  disposeGroup(bayProtoRoundabout);
+  bayProtoRoundabout = null;
+  disposeGroup(salRoundaboutPlazaProto);
+  salRoundaboutPlazaProto = null;
   disposeGroup(vLampProto);
   vLampProto = null;
   disposeGroup(singleLampProto);

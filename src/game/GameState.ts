@@ -4,6 +4,7 @@ export type ZoneId =
   | 'historic'
   | 'modern'
   | 'salamandre'
+  | 'arsa'
   | 'sablettes'
   | 'corniche'
   | 'montee'
@@ -58,6 +59,18 @@ export const ZONES: Record<ZoneId, ZoneMeta> = {
     sunIntensity: 2.95,
     ambientSky: 0x7dd3fc,
     ambientGround: 0x88b2c7,
+  },
+  arsa: {
+    id: 'arsa',
+    name: 'El Arsa',
+    subtitle: '90° Port Turn & Market Avenue',
+    skyTop: 0x1565ad,
+    skyHorizon: 0xb2dcf5,
+    fogColor: 0xc8e4f5,
+    sunColor: 0xfff1d2,
+    sunIntensity: 2.85,
+    ambientSky: 0x8fcaf4,
+    ambientGround: 0xcab89d,
   },
   sablettes: {
     id: 'sablettes',
@@ -115,6 +128,7 @@ export const ZONE_SEQUENCE: ZoneId[] = [
   'sablettes',
   'corniche',
   'salamandre',
+  'arsa',
   'montee',
   'kharouba',
 ];
@@ -125,6 +139,7 @@ export const ZONE_SEGMENTS: Record<ZoneId, number> = {
   sablettes: 6,
   corniche: 12,
   salamandre: 6,
+  arsa: 4,
   montee: 6,
   kharouba: 6,
 };
@@ -132,7 +147,7 @@ export const ZONE_SEGMENTS: Record<ZoneId, number> = {
 export const TOTAL_CYCLE_SEGMENTS = ZONE_SEQUENCE.reduce(
   (sum, id) => sum + ZONE_SEGMENTS[id],
   0
-); // 48 segments = 2112m
+); // 52 segments = 2288m
 
 export type PowerUpType = 'magnet' | 'shield' | 'boost' | 'multiplier' | 'hoverboard';
 

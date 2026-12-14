@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LANE_POSITIONS } from './GameState';
 import { ObstacleKind } from './ObstacleManager';
-import { roadCenterXAt, terrainHeightAt } from '../world/MostaWorld';
+import { TOTAL_CYCLE_METERS, TrackPose, terrainHeightAt, trackPoseAt } from '../world/MostaWorld';
 
 interface CoinItem {
   active: boolean;
@@ -274,6 +274,12 @@ export class CoinManager {
         this.spawnOne(LANE_POSITIONS[0] - offset, 0.9, rowZ + dz);
         this.spawnOne(LANE_POSITIONS[2] + offset, 0.9, rowZ + dz);
       }
+      // On Salamandre Boat Rond-Point (w ≈ 1542), lay an inviting coin arc guiding around the 90° virage
+      if (Math.abs(((-rowZ % TOTAL_CYCLE_METERS) + TOTAL_CYCLE_METERS) % TOTAL_CYCLE_METERS - 1542) < 12) {
+        for (let i = 0; i < 8; i++) {
+          this.spawnOne(LANE_POSITIONS[1], 0.9, rowZ - 12 - i * 3.4);
+        }
+      }
       return;
     }
 
@@ -355,6 +361,8 @@ export class CoinManager {
     this.syncMatrices();
   }
 
+  private _coinPose: TrackPose = { wx: 0, wy: 0, wz: 0, yaw: 0, macroYaw: 0 };
+
   private syncMatrices() {
     let dirty = false;
     for (let i = 0; i < MAX_COINS; i++) {
@@ -371,10 +379,12 @@ export class CoinManager {
         continue;
       }
       c.parked = false;
-      const wx = roadCenterXAt(c.z) + c.x;
-      const wy = terrainHeightAt(c.z) + c.yOffset + Math.sin(this.spin + c.z * 0.4) * 0.1;
-      _dummy.position.set(wx, wy, c.z);
-      _dummy.rotation.set(0, this.spin + c.z * 0.15, 0);
+      const pose = trackPoseAt(c.z, this._coinPose);
+      const wx = pose.wx + c.x * Math.cos(pose.yaw);
+      const wz = pose.wz - c.x * Math.sin(pose.yaw);
+      const wy = pose.wy + c.yOffset + Math.sin(this.spin + c.z * 0.4) * 0.1;
+      _dummy.position.set(wx, wy, wz);
+      _dummy.rotation.set(0, pose.yaw + this.spin + c.z * 0.15, 0);
       _dummy.scale.setScalar(1);
       _dummy.updateMatrix();
       this.mesh.setMatrixAt(i, _dummy.matrix);
