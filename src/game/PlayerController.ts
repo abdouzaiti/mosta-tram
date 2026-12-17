@@ -837,7 +837,9 @@ export class PlayerController {
     } else if (this.hasHoverboard) {
       // Surfer / Roulma stance
       const isRoulma = this.boardConfig.style === 'roulma';
+      const carveRoll = isRoulma ? 0 : Math.sin(elapsed * 2.6) * 0.075 - lateralVel * 0.03;
       this.bodyRig.rotation.x = THREE.MathUtils.damp(this.bodyRig.rotation.x, 0.08, 12, dt);
+      this.bodyRig.rotation.z = THREE.MathUtils.damp(this.bodyRig.rotation.z, carveRoll, 14, dt);
       this.bodyRig.position.y = THREE.MathUtils.damp(
         this.bodyRig.position.y,
         isRoulma ? 0.24 : 0.28 + Math.sin(elapsed * 7) * 0.05,
@@ -991,7 +993,9 @@ export class PlayerController {
     if (this.hasHoverboard) {
       // Surfer / Roulma scooter stance
       const isRoulma = this.boardConfig.style === 'roulma';
+      const carveRoll = isRoulma ? 0 : Math.sin(elapsed * 2.6) * 0.085;
       this.bodyRig.rotation.x = damp(this.bodyRig.rotation.x, 0, 14, dt);
+      this.bodyRig.rotation.z = damp(this.bodyRig.rotation.z, carveRoll, 14, dt);
       this.bodyRig.rotation.y = damp(this.bodyRig.rotation.y, isRoulma ? 0.22 : 0.55, 14, dt);
       this.bodyRig.position.y = damp(
         this.bodyRig.position.y,

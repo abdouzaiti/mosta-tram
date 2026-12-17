@@ -535,12 +535,12 @@ export class GameEngine {
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
 
-      // Frame-delta smoothing eliminates 60Hz/120Hz mobile ProMotion micro-judder
-      const clampedDt = Math.max(0.001, Math.min(rawDt, 0.05));
-      if (rawDt > 0.08) {
+      // Frame-delta smoothing eliminates micro-judder and ensures silk-smooth responsiveness
+      const clampedDt = Math.max(0.001, Math.min(rawDt, 0.033));
+      if (rawDt > 0.06) {
         this.smoothedDt = clampedDt;
       } else {
-        this.smoothedDt = THREE.MathUtils.lerp(this.smoothedDt, clampedDt, 0.38);
+        this.smoothedDt = THREE.MathUtils.lerp(this.smoothedDt, clampedDt, 0.45);
       }
 
       const shouldRender = this.step(this.smoothedDt);

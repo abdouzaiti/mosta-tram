@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { USDZLoader } from 'three/addons/loaders/USDZLoader.js';
 import { textureLibrary } from './ProceduralTextures';
 
 const TARGET_CAR_LENGTH = 4.25; // Real-world Fiat Tipo sedan length (~4.25m)
@@ -91,7 +91,7 @@ function optimizeTextureForDevice(tex: THREE.Texture | null | undefined, maxDim:
 function createFallbackTipo(): THREE.Group {
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe2e8f0,
+    color: 0x64748b,
     roughness: 0.25,
     metalness: 0.35,
     clearcoat: 0.9,
@@ -150,11 +150,12 @@ function createFallbackTipo(): THREE.Group {
   });
 
   g.add(lower, cabin, glass, grille, createCarContactShadow());
+  g.rotation.y = Math.PI; // Face player (+Z)
   return g;
 }
 
 /**
- * Loads and normalizes `/models/tipo.glb` once so its longest horizontal axis
+ * Loads and normalizes `/models/tipo.usdz` once so its longest horizontal axis
  * aligns along Z (front pointing -Z), scaled to real-world Fiat Tipo proportions (~4.25m long),
  * centered X/Z, and grounded flush at Y = 0.
  */
@@ -163,22 +164,24 @@ export function preloadTipoModel(): Promise<boolean> {
   if (loadPromise) return loadPromise;
 
   loadPromise = new Promise((resolve) => {
-    const loader = new GLTFLoader();
+    const loader = new USDZLoader();
     loader.load(
-      '/models/tipo.glb',
-      (gltf) => {
-        const raw = gltf.scene;
+      '/models/tipo.usdz',
+      (usdzGroup) => {
+        const raw = usdzGroup;
         const rawBox = new THREE.Box3().setFromObject(raw);
         const rawSize = rawBox.getSize(new THREE.Vector3());
 
         const wrapper = new THREE.Group();
         wrapper.add(raw);
 
-        // Align longest horizontal dimension with Z
+        // Align longest horizontal dimension with Z and face player (+Z)
         if (rawSize.x > rawSize.z) {
-          raw.rotation.y = Math.PI / 2;
-          wrapper.updateMatrixWorld(true);
+          raw.rotation.y = Math.PI / 2 + Math.PI;
+        } else {
+          raw.rotation.y = Math.PI;
         }
+        wrapper.updateMatrixWorld(true);
 
         const orientedBox = new THREE.Box3().setFromObject(wrapper);
         const orientedSize = orientedBox.getSize(new THREE.Vector3());
@@ -207,6 +210,9 @@ export function preloadTipoModel(): Promise<boolean> {
               if (m && 'envMapIntensity' in m) {
                 const std = m as THREE.MeshStandardMaterial;
                 std.envMapIntensity = 1.5;
+                if (std.color && std.color.r > 0.7 && std.color.g > 0.7 && std.color.b > 0.7) {
+                  std.color.setHex(0x64748b);
+                }
                 optimizeTextureForDevice(std.map, maxTexSize);
               }
             }
