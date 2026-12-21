@@ -5,11 +5,12 @@ const TARGET_MOTO_LENGTH = 1.95;
 
 let cachedMotoPrototype: THREE.Group | null = null;
 let loadPromise: Promise<boolean> | null = null;
+const readyListeners = new Set<() => void>();
 
 /**
- * Loads and normalizes `/models/moto.glb` once so its longest horizontal axis
- * aligns along Z, scaled to real-world motorcycle proportions (~1.95m long),
- * centered X/Z, and grounded flush at Y = 0.
+ * Loads and normalizes the user's real `/models/moto.glb` once so its longest horizontal axis
+ * aligns along Z, scaled to real-world proportions (~1.95m), centered X/Z, grounded at Y = 0.
+ * Shadow-map passes are disabled on this dense 202k-vertex prop for high frame rates.
  */
 export function preloadMotoModel(): Promise<boolean> {
   if (cachedMotoPrototype) return Promise.resolve(true);
@@ -18,7 +19,7 @@ export function preloadMotoModel(): Promise<boolean> {
   loadPromise = new Promise((resolve) => {
     const loader = new GLTFLoader();
     loader.load(
-      '/models/moto.glb',
+      '/models/opt/moto.glb',
       (gltf) => {
         const raw = gltf.scene;
         const rawBox = new THREE.Box3().setFromObject(raw);
@@ -27,7 +28,6 @@ export function preloadMotoModel(): Promise<boolean> {
         const wrapper = new THREE.Group();
         wrapper.add(raw);
 
-        // Align longest horizontal dimension with Z
         if (rawSize.x > rawSize.z) {
           raw.rotation.y = Math.PI / 2;
           wrapper.updateMatrixWorld(true);
@@ -52,8 +52,9 @@ export function preloadMotoModel(): Promise<boolean> {
         wrapper.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
             const mesh = obj as THREE.Mesh;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
+            // Skip shadow-map depth draws on the 202k-vertex parked prop
+            mesh.castShadow = false;
+            mesh.receiveShadow = false;
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             for (const m of mats) {
               if (m && 'envMapIntensity' in m) {
@@ -66,6 +67,15 @@ export function preloadMotoModel(): Promise<boolean> {
         const normalized = new THREE.Group();
         normalized.add(wrapper);
         cachedMotoPrototype = normalized;
+
+        readyListeners.forEach((cb) => {
+          try {
+            cb();
+          } catch {
+            // ignore
+          }
+        });
+        readyListeners.clear();
         resolve(true);
       },
       undefined,
@@ -77,7 +87,7 @@ export function preloadMotoModel(): Promise<boolean> {
 }
 
 /**
- * Returns a parked motorcycle instance grounded at Y=0 with subtle kickstand tilt.
+ * Returns a real parked motorcycle instance grounded at Y=0 with subtle kickstand tilt.
  */
 export function createParkedMoto(): THREE.Group {
   const root = new THREE.Group();
@@ -85,16 +95,14 @@ export function createParkedMoto(): THREE.Group {
     if (!cachedMotoPrototype) return;
     while (root.children.length > 0) root.remove(root.children[0]);
     const bike = cachedMotoPrototype.clone(true);
-    bike.rotation.z = 0.08; // Subtle parked kickstand lean
+    bike.rotation.z = 0.08;
     root.add(bike);
   };
 
   if (cachedMotoPrototype) {
     attach();
   } else {
-    preloadMotoModel().then((ok) => {
-      if (ok) attach();
-    });
+    readyListeners.add(attach);
   }
 
   return root;

@@ -358,7 +358,7 @@ export function preloadAbdouModel(): Promise<boolean> {
   const glbPromise = new Promise<CachedAbdouAsset | null>((resolve) => {
     const loader = new GLTFLoader();
     loader.load(
-      '/models/abdou.glb',
+      '/models/opt/abdou.glb',
       (gltf) => {
         gltf.scene.updateMatrixWorld(true);
 

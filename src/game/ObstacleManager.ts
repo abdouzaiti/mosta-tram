@@ -9,7 +9,7 @@ import {
   trackPoseAt,
 } from '../world/MostaWorld';
 import { createBlueTram, getTramMetrics, onTramModelReady } from '../world/TramModel';
-import { createParkedTipo } from '../world/TipoModel';
+import { createParkedTipo, isTipoReady } from '../world/TipoModel';
 
 export type ObstacleKind =
   | 'tram_static'
@@ -125,8 +125,7 @@ function buildHighSignProto(): THREE.Group {
 
 function buildDeliveryVanProto(): THREE.Group {
   const g = new THREE.Group();
-  const car = createParkedTipo();
-  car.rotation.y = Math.PI; // Face player / camera (+Z)
+  const car = createParkedTipo(); // Already faces player (+Z)
   g.add(car);
   return g;
 }
@@ -136,9 +135,9 @@ function buildConesProto(): THREE.Group {
   [-0.75, 0, 0.75].forEach((cx) => {
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.48), obsMats.vanTrim);
     base.position.set(cx, 0.04, 0);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.78, 10), obsMats.coneOrange);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.78, 8), obsMats.coneOrange);
     cone.position.set(cx, 0.45, 0);
-    cone.castShadow = true;
+    cone.castShadow = false;
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.16, 10), obsMats.white);
     band.position.set(cx, 0.48, 0);
     g.add(base, cone, band);
@@ -444,8 +443,8 @@ export class ObstacleManager {
       const rowMap = new Map<number, ObstacleKind>();
       const patternRoll = Math.random();
 
-      if (!this.hasSpawnedEarlyTipo) {
-        // Guarantee an iconic oncoming Fiat Tipo right at the start of the main road
+      if (!this.hasSpawnedEarlyTipo && isTipoReady()) {
+        // Guarantee an iconic oncoming real Fiat Tipo as soon as tipo.usdz is ready
         this.hasSpawnedEarlyTipo = true;
         const tipoLane = 1; // Center lane or side lane
         this.spawnObstacle('delivery_van', tipoLane, this.spawnCursorZ);
@@ -483,7 +482,7 @@ export class ObstacleManager {
               ? 'low_barrier'
               : r < 0.54
               ? 'high_sign'
-              : r < 0.88
+              : r < 0.88 && isTipoReady()
               ? 'delivery_van'
               : 'cones';
           this.spawnObstacle(kind, l, this.spawnCursorZ);
@@ -497,9 +496,9 @@ export class ObstacleManager {
           rowMap.set(l, kind);
         }
       } else {
-        // Single oncoming Fiat Tipo or cones + wide coin run
+        // Single oncoming real Fiat Tipo (once loaded) or cones + wide coin run
         const lane = Math.floor(Math.random() * 3);
-        const kind: ObstacleKind = Math.random() < 0.75 ? 'delivery_van' : 'cones';
+        const kind: ObstacleKind = isTipoReady() && Math.random() < 0.75 ? 'delivery_van' : 'cones';
         this.spawnObstacle(kind, lane, this.spawnCursorZ);
         rowMap.set(lane, kind);
       }

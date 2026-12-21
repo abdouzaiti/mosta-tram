@@ -46,7 +46,7 @@ export function preloadTramModel(): Promise<boolean> {
   loadPromise = new Promise((resolve) => {
     const loader = new GLTFLoader();
     loader.load(
-      '/models/tram.glb',
+      '/models/opt/tram.glb',
       (gltf) => {
         const raw = gltf.scene;
 

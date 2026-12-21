@@ -9,7 +9,7 @@ export class SkyDome {
   private material: THREE.ShaderMaterial;
 
   constructor() {
-    const geo = new THREE.SphereGeometry(245, 36, 22);
+    const geo = new THREE.SphereGeometry(245, 24, 14);
     this.material = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -66,7 +66,7 @@ export class SkyDome {
           float v = 0.0;
           float amp = 0.52;
           mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-          for (int i = 0; i < 4; i++) {
+          for (int i = 0; i < 3; i++) {
             v += amp * noise(p);
             p = rot * p * 2.04 + vec2(2.3, 1.7);
             amp *= 0.48;

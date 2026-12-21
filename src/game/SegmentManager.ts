@@ -124,15 +124,15 @@ export class SegmentManager {
       roughness: 0.88,
     });
 
-    const refRoad = createSubdividedRibbonGeo(ROAD_WIDTH, 0.24, SEGMENT_LENGTH, 28);
+    const refRoad = createSubdividedRibbonGeo(ROAD_WIDTH, 0.24, SEGMENT_LENGTH, 16);
     this.roadBasePos = new Float32Array(refRoad.attributes.position.array);
     refRoad.dispose();
 
-    const refCurb = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 28);
+    const refCurb = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 16);
     this.curbBasePos = new Float32Array(refCurb.attributes.position.array);
     refCurb.dispose();
 
-    const refSw = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 28);
+    const refSw = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 16);
     this.swBasePos = new Float32Array(refSw.attributes.position.array);
     refSw.dispose();
 
@@ -141,26 +141,26 @@ export class SegmentManager {
 
   private initSegments() {
     for (let i = 0; i < SEGMENTS_COUNT; i++) {
-      const roadGeo = createSubdividedRibbonGeo(ROAD_WIDTH, 0.24, SEGMENT_LENGTH, 28);
+      const roadGeo = createSubdividedRibbonGeo(ROAD_WIDTH, 0.24, SEGMENT_LENGTH, 16);
       const roadMesh = new THREE.Mesh(roadGeo, this.roadMat);
       roadMesh.receiveShadow = true;
 
-      const curbLGeo = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 28);
+      const curbLGeo = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 16);
       const curbL = new THREE.Mesh(curbLGeo, this.curbMat);
       curbL.position.x = -(ROAD_WIDTH / 2 + 0.16);
       curbL.receiveShadow = true;
 
-      const curbRGeo = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 28);
+      const curbRGeo = createSubdividedRibbonGeo(0.32, 0.3, SEGMENT_LENGTH, 16);
       const curbR = new THREE.Mesh(curbRGeo, this.curbMat);
       curbR.position.x = ROAD_WIDTH / 2 + 0.16;
       curbR.receiveShadow = true;
 
-      const swLGeo = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 28);
+      const swLGeo = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 16);
       const sidewalkL = new THREE.Mesh(swLGeo, this.sidewalkMat);
       sidewalkL.position.x = -(ROAD_WIDTH / 2 + 0.32 + 1.9);
       sidewalkL.receiveShadow = true;
 
-      const swRGeo = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 28);
+      const swRGeo = createSubdividedRibbonGeo(3.8, 0.28, SEGMENT_LENGTH, 16);
       const sidewalkR = new THREE.Mesh(swRGeo, this.sidewalkMat);
       sidewalkR.position.x = ROAD_WIDTH / 2 + 0.32 + 1.9;
       sidewalkR.receiveShadow = true;

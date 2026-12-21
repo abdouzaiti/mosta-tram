@@ -44,7 +44,7 @@ const _desiredTarget = new THREE.Vector3();
 const _snappedTarget = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
 
-const SHADOW_FRUSTUM_HALF = 24; // 48m x 48m square orthographic shadow box
+const SHADOW_FRUSTUM_HALF = 17; // Tight 34m x 34m performance shadow box focused around player
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -97,7 +97,7 @@ export class GameEngine {
   private elapsed = 0;
   private pausedRendered = false;
   private needsRender = false;
-  private currentShadowSize = 2048;
+  private currentShadowSize = 1024;
   private currentQuality: GraphicsQuality = 'high';
   private baseTargetDpr = 1;
   private adaptiveDprScale = 1;
@@ -150,12 +150,10 @@ export class GameEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = isMobileDevice
-      ? THREE.PCFShadowMap
-      : THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setSize(width, height);
     setTextureMaxAnisotropy(
-      isMobileDevice ? 4 : this.renderer.capabilities.getMaxAnisotropy()
+      isMobileDevice ? 2 : Math.min(4, this.renderer.capabilities.getMaxAnisotropy())
     );
 
     this.renderer.domElement.style.display = 'block';
@@ -190,18 +188,18 @@ export class GameEngine {
     this.sunLight = new THREE.DirectionalLight(ZONES.historic.sunColor, 2.75);
     this.sunLight.position.set(-25, 22, -37);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    const initialShadow = isMobileDevice ? 1536 : 2048;
+    const initialShadow = isMobileDevice ? 768 : 1024;
     this.currentShadowSize = initialShadow;
     this.sunLight.shadow.mapSize.set(initialShadow, initialShadow);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 120;
+    this.sunLight.shadow.camera.far = 96;
     this.sunLight.shadow.camera.left = -SHADOW_FRUSTUM_HALF;
     this.sunLight.shadow.camera.right = SHADOW_FRUSTUM_HALF;
     this.sunLight.shadow.camera.top = SHADOW_FRUSTUM_HALF;
     this.sunLight.shadow.camera.bottom = -SHADOW_FRUSTUM_HALF;
-    this.sunLight.shadow.bias = -0.00035;
-    this.sunLight.shadow.normalBias = 0.022;
-    this.sunLight.shadow.radius = isMobileDevice ? 1.8 : 2.6;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.024;
+    this.sunLight.shadow.radius = 1.25;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -240,18 +238,12 @@ export class GameEngine {
       : onAbdouModelReady(() => {
           if (this.disposed) return;
           this.needsRender = true;
-          if (!this.isSoftwareGl) {
-            this.renderer.compile(this.scene, this.camera);
-          }
         });
     this.unsubTramReady = isTramReady()
       ? () => {}
       : onTramModelReady(() => {
           if (this.disposed) return;
           this.needsRender = true;
-          if (!this.isSoftwareGl) {
-            this.renderer.compile(this.scene, this.camera);
-          }
         });
 
     if (!this.isSoftwareGl) {
@@ -341,20 +333,20 @@ export class GameEngine {
     }
 
     const targetShadow = isMobileDevice
-      ? (quality === 'low' ? 768 : quality === 'medium' ? 1024 : 1536)
-      : (quality === 'low' ? 1024 : quality === 'medium' ? 1536 : 2048);
+      ? (quality === 'low' ? 512 : quality === 'medium' ? 512 : 768)
+      : (quality === 'low' ? 768 : quality === 'medium' ? 1024 : 1024);
     this.setShadowMapSize(targetShadow);
 
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     setTextureMaxAnisotropy(
       isMobileDevice
         ? (quality === 'high' ? Math.min(4, maxAniso) : 2)
-        : (quality === 'low' ? 4 : maxAniso)
+        : (quality === 'low' ? 2 : Math.min(4, maxAniso))
     );
 
     const maxDpr = isMobileDevice
-      ? (quality === 'low' ? 1.0 : quality === 'medium' ? 1.35 : 1.75)
-      : (quality === 'low' ? 1.25 : quality === 'medium' ? 1.75 : 2.0);
+      ? (quality === 'low' ? 1.0 : quality === 'medium' ? 1.0 : 1.25)
+      : (quality === 'low' ? 1.0 : quality === 'medium' ? 1.25 : 1.5);
     this.baseTargetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
@@ -494,32 +486,32 @@ export class GameEngine {
     }
     this.perfTimeAccum += rawDt;
     this.perfFrameCount++;
-    if (this.perfTimeAccum < 1.6) return;
+    if (this.perfTimeAccum < 1.2) return;
 
     const avgMs = (this.perfTimeAccum / this.perfFrameCount) * 1000;
     this.perfTimeAccum = 0;
     this.perfFrameCount = 0;
 
-    if (avgMs > 24.5) {
+    if (avgMs > 19.5) {
       this.perfSlowWindows++;
       if (this.perfSlowWindows >= 2) {
         this.perfSlowWindows = 0;
         this.adaptiveTier++;
         if (this.adaptiveTier === 1) {
-          this.adaptiveDprScale = 0.82;
-          const nextDpr = Math.max(1.0, this.baseTargetDpr * this.adaptiveDprScale);
+          this.adaptiveDprScale = 0.85;
+          const nextDpr = Math.max(0.95, this.baseTargetDpr * this.adaptiveDprScale);
           this.renderer.setPixelRatio(nextDpr);
           const width = this.container.clientWidth || window.innerWidth;
           const height = this.container.clientHeight || window.innerHeight;
           this.renderer.setSize(width, height, false);
         } else if (this.adaptiveTier === 2) {
           this.adaptiveDprScale = 0.72;
-          const nextDpr = Math.max(0.95, this.baseTargetDpr * this.adaptiveDprScale);
+          const nextDpr = Math.max(0.85, this.baseTargetDpr * this.adaptiveDprScale);
           this.renderer.setPixelRatio(nextDpr);
           const width = this.container.clientWidth || window.innerWidth;
           const height = this.container.clientHeight || window.innerHeight;
           this.renderer.setSize(width, height, false);
-          this.setShadowMapSize(isMobileDevice ? 768 : 1024);
+          this.setShadowMapSize(isMobileDevice ? 512 : 768);
         }
       }
     } else {
@@ -535,12 +527,12 @@ export class GameEngine {
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
 
-      // Frame-delta smoothing eliminates micro-judder and ensures silk-smooth responsiveness
-      const clampedDt = Math.max(0.001, Math.min(rawDt, 0.033));
+      // Snappy frame-delta smoothing for immediate input response without micro-judder
+      const clampedDt = Math.max(0.001, Math.min(rawDt, 0.045));
       if (rawDt > 0.06) {
         this.smoothedDt = clampedDt;
       } else {
-        this.smoothedDt = THREE.MathUtils.lerp(this.smoothedDt, clampedDt, 0.45);
+        this.smoothedDt = THREE.MathUtils.lerp(this.smoothedDt, clampedDt, 0.65);
       }
 
       const shouldRender = this.step(this.smoothedDt);

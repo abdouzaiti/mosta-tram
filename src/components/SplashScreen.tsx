@@ -27,36 +27,38 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
     };
   }, []);
 
-  // Smooth simulated progress from 0% to 100%
-  // Ensures cinematic pacing (~2.0 seconds) so user enjoys the artwork
+  // Crisp fast launch pacing (~0.65s) — enters live 3D scene immediately once ready
   useEffect(() => {
-    let animFrame: number;
+    let animFrame = 0;
+    let exitTimer: number | null = null;
     let startTime: number | null = null;
-    const duration = 2100; // ms
+    const duration = 650; // ms
 
     const step = (timestamp: number) => {
       if (!startTime) startTime = timestamp;
       const elapsed = timestamp - startTime;
       const rawPct = Math.min(100, (elapsed / duration) * 100);
 
-      // If assets are still downloading, ease and hold at 92% until ready
+      // If compact core assets are still finishing, ease smoothly at 92%
       const cappedPct = assetsLoaded ? rawPct : Math.min(92, rawPct);
       setProgress(cappedPct);
 
       if (cappedPct >= 100) {
-        // Complete! Trigger smooth exit fade
         setIsFadingOut(true);
-        const exitTimer = setTimeout(() => {
+        exitTimer = window.setTimeout(() => {
           onComplete();
-        }, 320);
-        return () => clearTimeout(exitTimer);
+        }, 220);
+        return;
       }
 
       animFrame = requestAnimationFrame(step);
     };
 
     animFrame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(animFrame);
+    return () => {
+      cancelAnimationFrame(animFrame);
+      if (exitTimer !== null) clearTimeout(exitTimer);
+    };
   }, [assetsLoaded, onComplete]);
 
   const displayProgress = Math.min(100, Math.floor(progress));
@@ -84,14 +86,14 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
       <div className="relative z-10 w-full h-full flex flex-col justify-between p-6 sm:p-10 safe-top safe-bottom">
         {/* Top Header Badge */}
         <header className="flex items-center justify-between">
-          <div className="flex items-center gap-2 bg-black/45 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-full shadow-lg">
+          <div className="flex items-center gap-2 bg-[#07101b]/82 border border-white/15 px-3.5 py-1.5 rounded-full shadow-lg">
             <span className="text-sm">🇩🇿</span>
             <span className="text-[11px] sm:text-xs font-bold tracking-widest text-sky-300 uppercase">
               Mostaganem · Corniche & Tram
             </span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-slate-300/80 bg-black/35 backdrop-blur-md border border-white/10 px-3 py-1 rounded-full">
+          <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-slate-300/85 bg-[#07101b]/75 border border-white/10 px-3 py-1 rounded-full">
             <span>Citadis 402</span>
             <span>•</span>
             <span>Sablettes</span>
@@ -119,7 +121,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
         <div className="w-full max-w-lg mx-auto flex flex-col gap-2.5">
           <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-200 drop-shadow">
             <div className="flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-sky-400 animate-ping" />
+              <span className="inline-block w-2 h-2 rounded-full bg-sky-400" />
               <span className="text-white tracking-wide">
                 Téléchargement des données...
               </span>
@@ -130,7 +132,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
           </div>
 
           {/* Progress bar container */}
-          <div className="relative w-full h-3 sm:h-3.5 bg-black/60 backdrop-blur-md rounded-full overflow-hidden p-0.5 border border-white/20 shadow-[0_0_15px_rgba(0,0,0,0.6)]">
+          <div className="relative w-full h-3 sm:h-3.5 bg-[#07101b]/88 rounded-full overflow-hidden p-0.5 border border-white/20 shadow-[0_0_15px_rgba(0,0,0,0.6)]">
             <div
               className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 transition-all duration-100 ease-out shadow-[0_0_12px_rgba(56,189,248,0.8)]"
               style={{ width: `${progress}%` }}
@@ -138,9 +140,9 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
           </div>
 
           <div className="flex items-center justify-between text-[11px] text-slate-400/80 px-1">
-            <span>Préparation du monde 3D & textures HD</span>
+            <span>Préparation du monde 3D ultra-rapide</span>
             {displayProgress > 80 && (
-              <span className="text-sky-300/90 animate-pulse font-medium">
+              <span className="text-sky-300/90 font-medium">
                 Prêt pour le départ...
               </span>
             )}

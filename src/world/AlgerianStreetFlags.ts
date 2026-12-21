@@ -171,7 +171,7 @@ export function createAlgerianStreetFlagGarland(
     flag.position.set(cx, topY - flagH * 0.5, 0);
     // Subtle slight twist variation per hanging clip so they don't look robotic
     flag.rotation.y = (((i + variant) % 3) - 1) * 0.06;
-    flag.castShadow = true;
+    flag.castShadow = false;
     flag.receiveShadow = false;
     g.add(flag);
 

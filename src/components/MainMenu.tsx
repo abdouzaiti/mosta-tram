@@ -93,7 +93,7 @@ export function MainMenu() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.4 }}
-          className="flex items-center gap-2 bg-[#0b1929]/75 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-full text-slate-200 text-xs font-medium shadow-lg"
+          className="flex items-center gap-2 bg-[#0b1929]/88 border border-white/15 px-3.5 py-1.5 rounded-full text-slate-200 text-xs font-medium shadow-lg"
         >
           <RotateCcw className="w-3.5 h-3.5 text-sky-400 shrink-0" />
           <span>Faites glisser pour tourner la vue 360°</span>

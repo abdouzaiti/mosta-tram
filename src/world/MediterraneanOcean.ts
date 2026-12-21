@@ -3,8 +3,8 @@ import { CYCLE_ADVANCE_Z, SEA_LEVEL } from './MostaWorld';
 
 const OCEAN_WIDTH = 377;
 const OCEAN_LENGTH = 640;
-const SEG_X = 112;
-const SEG_Z = 160;
+const SEG_X = 64;
+const SEG_Z = 88;
 const STEP_Z = OCEAN_LENGTH / SEG_Z; // 4.0m exact snap grid prevents vertex swimming
 const SHORE_X = -2.0;
 
@@ -167,7 +167,7 @@ export class MediterraneanOcean {
           float s = 0.0;
           float a = 0.52;
           mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-          for (int i = 0; i < 4; i++) {
+          for (int i = 0; i < 3; i++) {
             s += a * valueNoise(p);
             p = rot * p * 2.08 + vec2(3.7, 1.9);
             a *= 0.48;
